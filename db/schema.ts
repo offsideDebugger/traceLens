@@ -8,21 +8,30 @@ import {
   integer,
   timestamp,
   jsonb,
+  boolean,
   index,
   uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 // ─── Enums ─────────────────────────────────────
 
-export const investigationStatusEnum = pgEnum(
-  "investigation_status",
-  ["PENDING", "PROCESSING", "COMPLETED", "FAILED"]
-);
+export const uploadStatusEnum = pgEnum("upload_status", [
+  "PENDING",
+  "PROCESSING",
+  "COMPLETED",
+  "FAILED",
+]);
 
-export const logLevelEnum = pgEnum(
-  "log_level",
-  ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL"]
-);
+export const logLevelEnum = pgEnum("log_level", [
+  "TRACE",
+  "DEBUG",
+  "INFO",
+  "WARN",
+  "ERROR",
+  "FATAL",
+]);
 
 export const runStatusEnum = pgEnum(
   "run_status",
@@ -50,14 +59,6 @@ export const investigations = pgTable(
 
     name: varchar("name", { length: 255 }).notNull(),
 
-    status: investigationStatusEnum("status")
-      .default("PENDING")
-      .notNull(),
-
-    filename: varchar("filename", { length: 500 }),
-
-    totalEvents: integer("total_events").default(0).notNull(),
-
     createdAt: timestamp("created_at", {
       withTimezone: true,
     })
@@ -65,8 +66,66 @@ export const investigations = pgTable(
       .notNull(),
   },
   (table) => [
-    index("investigations_status_idx").on(table.status),
+    index("investigations_workspace_idx").on(
+      table.workspaceId,
+      table.createdAt
+    ),
     index("investigations_created_at_idx").on(table.createdAt),
+  ]
+);
+
+// ─── Investigation Uploads ──────────────────────
+
+export const investigationUploads = pgTable(
+  "investigation_uploads",
+  {
+    id: uuid("id").primaryKey(),
+
+    investigationId: uuid("investigation_id")
+      .references(() => investigations.id, { onDelete: "cascade" })
+      .notNull(),
+
+    status: uploadStatusEnum("status").default("PENDING").notNull(),
+
+    // Exactly one completed upload is the active/visible event snapshot.
+    isActive: boolean("is_active").default(false).notNull(),
+
+    filename: varchar("filename", { length: 500 }).notNull(),
+
+    // Nullable only for terminal rows backfilled from pre-generation data.
+    storageKey: text("storage_key"),
+
+    totalEvents: integer("total_events").default(0).notNull(),
+
+    malformedLines: integer("malformed_lines").default(0).notNull(),
+
+    errorMessage: text("error_message"),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+
+    startedAt: timestamp("started_at", { withTimezone: true }),
+
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("investigation_uploads_one_in_progress_uidx")
+      .on(table.investigationId)
+      .where(sql`${table.status} in ('PENDING', 'PROCESSING')`),
+    uniqueIndex("investigation_uploads_one_active_uidx")
+      .on(table.investigationId)
+      .where(sql`${table.isActive}`),
+    index("investigation_uploads_latest_idx").on(
+      table.investigationId,
+      table.createdAt
+    ),
+    check(
+      "investigation_uploads_active_completed_chk",
+      sql`not ${table.isActive} or ${table.status} = 'COMPLETED'`
+    ),
   ]
 );
 
@@ -77,8 +136,8 @@ export const logEvents = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
 
-    investigationId: uuid("investigation_id")
-      .references(() => investigations.id, { onDelete: "cascade" })
+    uploadId: uuid("upload_id")
+      .references(() => investigationUploads.id, { onDelete: "cascade" })
       .notNull(),
 
     timestamp: timestamp("timestamp", {
@@ -99,12 +158,11 @@ export const logEvents = pgTable(
     fingerprint: varchar("fingerprint", { length: 64 }),
   },
   (table) => [
-    index("log_events_investigation_idx").on(table.investigationId),
     index("log_events_timestamp_idx").on(table.timestamp),
     index("log_events_level_idx").on(table.level),
     index("log_events_fingerprint_idx").on(table.fingerprint),
-    index("log_events_investigation_timestamp_idx").on(
-      table.investigationId,
+    index("log_events_upload_timestamp_idx").on(
+      table.uploadId,
       table.timestamp
     ),
   ]

@@ -5,6 +5,12 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
   },
+  serverExternalPackages: [
+    "drizzle-orm",
+    "bullmq",
+    "ioredis",
+    "busboy",
+  ],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
