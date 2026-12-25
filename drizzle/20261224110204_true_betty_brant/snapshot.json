@@ -1,0 +1,1236 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1e2d47ac-990d-4277-ac87-973dfe26e559",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "investigation_status"
+      ],
+      "writes": [
+        "s|enum|public.investigation_status",
+        "n|enum|public.investigation_status",
+        "e|enum|public.investigation_status",
+        "n|type|public.investigation_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "log_level"
+      ],
+      "writes": [
+        "s|enum|public.log_level",
+        "n|enum|public.log_level",
+        "e|enum|public.log_level",
+        "n|type|public.log_level"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "run_status"
+      ],
+      "writes": [
+        "s|enum|public.run_status",
+        "n|enum|public.run_status",
+        "e|enum|public.run_status",
+        "n|type|public.run_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "error_groups"
+      ],
+      "writes": [
+        "s|tbl|public.error_groups",
+        "n|tbl|public.error_groups",
+        "e|tbl|public.error_groups",
+        "n|rel|public.error_groups",
+        "n|type|public.error_groups",
+        "n|rel|public.error_groups_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.log_level"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "investigation_runs"
+      ],
+      "writes": [
+        "s|tbl|public.investigation_runs",
+        "n|tbl|public.investigation_runs",
+        "e|tbl|public.investigation_runs",
+        "n|rel|public.investigation_runs",
+        "n|type|public.investigation_runs",
+        "n|rel|public.investigation_runs_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.run_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "investigations"
+      ],
+      "writes": [
+        "s|tbl|public.investigations",
+        "n|tbl|public.investigations",
+        "e|tbl|public.investigations",
+        "n|rel|public.investigations",
+        "n|type|public.investigations",
+        "n|rel|public.investigations_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.investigation_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "log_events"
+      ],
+      "writes": [
+        "s|tbl|public.log_events",
+        "n|tbl|public.log_events",
+        "e|tbl|public.log_events",
+        "n|rel|public.log_events",
+        "n|type|public.log_events",
+        "n|rel|public.log_events_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.log_level"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "error_groups",
+        "error_groups_investigation_fingerprint_uidx"
+      ],
+      "writes": [
+        "s|idx|public.error_groups_investigation_fingerprint_uidx",
+        "n|idx|public.error_groups_investigation_fingerprint_uidx",
+        "e|idx|public.error_groups_investigation_fingerprint_uidx",
+        "n|rel|public.error_groups_investigation_fingerprint_uidx"
+      ],
+      "reads": [
+        "n|tbl|public.error_groups",
+        "n|sch|public",
+        "n|col|public.error_groups.investigation_id",
+        "n|col|public.error_groups.fingerprint"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "error_groups",
+        "error_groups_investigation_idx"
+      ],
+      "writes": [
+        "s|idx|public.error_groups_investigation_idx",
+        "n|idx|public.error_groups_investigation_idx",
+        "e|idx|public.error_groups_investigation_idx",
+        "n|rel|public.error_groups_investigation_idx"
+      ],
+      "reads": [
+        "n|tbl|public.error_groups",
+        "n|sch|public",
+        "n|col|public.error_groups.investigation_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "error_groups",
+        "error_groups_count_idx"
+      ],
+      "writes": [
+        "s|idx|public.error_groups_count_idx",
+        "n|idx|public.error_groups_count_idx",
+        "e|idx|public.error_groups_count_idx",
+        "n|rel|public.error_groups_count_idx"
+      ],
+      "reads": [
+        "n|tbl|public.error_groups",
+        "n|sch|public",
+        "n|col|public.error_groups.count"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "investigation_runs",
+        "investigation_runs_investigation_idx"
+      ],
+      "writes": [
+        "s|idx|public.investigation_runs_investigation_idx",
+        "n|idx|public.investigation_runs_investigation_idx",
+        "e|idx|public.investigation_runs_investigation_idx",
+        "n|rel|public.investigation_runs_investigation_idx"
+      ],
+      "reads": [
+        "n|tbl|public.investigation_runs",
+        "n|sch|public",
+        "n|col|public.investigation_runs.investigation_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "investigation_runs",
+        "investigation_runs_created_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.investigation_runs_created_at_idx",
+        "n|idx|public.investigation_runs_created_at_idx",
+        "e|idx|public.investigation_runs_created_at_idx",
+        "n|rel|public.investigation_runs_created_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.investigation_runs",
+        "n|sch|public",
+        "n|col|public.investigation_runs.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "investigations",
+        "investigations_status_idx"
+      ],
+      "writes": [
+        "s|idx|public.investigations_status_idx",
+        "n|idx|public.investigations_status_idx",
+        "e|idx|public.investigations_status_idx",
+        "n|rel|public.investigations_status_idx"
+      ],
+      "reads": [
+        "n|tbl|public.investigations",
+        "n|sch|public",
+        "n|col|public.investigations.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "investigations",
+        "investigations_created_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.investigations_created_at_idx",
+        "n|idx|public.investigations_created_at_idx",
+        "e|idx|public.investigations_created_at_idx",
+        "n|rel|public.investigations_created_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.investigations",
+        "n|sch|public",
+        "n|col|public.investigations.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "log_events",
+        "log_events_investigation_idx"
+      ],
+      "writes": [
+        "s|idx|public.log_events_investigation_idx",
+        "n|idx|public.log_events_investigation_idx",
+        "e|idx|public.log_events_investigation_idx",
+        "n|rel|public.log_events_investigation_idx"
+      ],
+      "reads": [
+        "n|tbl|public.log_events",
+        "n|sch|public",
+        "n|col|public.log_events.investigation_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "log_events",
+        "log_events_timestamp_idx"
+      ],
+      "writes": [
+        "s|idx|public.log_events_timestamp_idx",
+        "n|idx|public.log_events_timestamp_idx",
+        "e|idx|public.log_events_timestamp_idx",
+        "n|rel|public.log_events_timestamp_idx"
+      ],
+      "reads": [
+        "n|tbl|public.log_events",
+        "n|sch|public",
+        "n|col|public.log_events.timestamp"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "log_events",
+        "log_events_level_idx"
+      ],
+      "writes": [
+        "s|idx|public.log_events_level_idx",
+        "n|idx|public.log_events_level_idx",
+        "e|idx|public.log_events_level_idx",
+        "n|rel|public.log_events_level_idx"
+      ],
+      "reads": [
+        "n|tbl|public.log_events",
+        "n|sch|public",
+        "n|col|public.log_events.level"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "log_events",
+        "log_events_fingerprint_idx"
+      ],
+      "writes": [
+        "s|idx|public.log_events_fingerprint_idx",
+        "n|idx|public.log_events_fingerprint_idx",
+        "e|idx|public.log_events_fingerprint_idx",
+        "n|rel|public.log_events_fingerprint_idx"
+      ],
+      "reads": [
+        "n|tbl|public.log_events",
+        "n|sch|public",
+        "n|col|public.log_events.fingerprint"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "log_events",
+        "log_events_investigation_timestamp_idx"
+      ],
+      "writes": [
+        "s|idx|public.log_events_investigation_timestamp_idx",
+        "n|idx|public.log_events_investigation_timestamp_idx",
+        "e|idx|public.log_events_investigation_timestamp_idx",
+        "n|rel|public.log_events_investigation_timestamp_idx"
+      ],
+      "reads": [
+        "n|tbl|public.log_events",
+        "n|sch|public",
+        "n|col|public.log_events.investigation_id",
+        "n|col|public.log_events.timestamp"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "error_groups"
+      ],
+      "writes": [
+        "s|fk|public.error_groups.error_groups_investigation_id_investigations_id_fkey",
+        "n|fk|public.error_groups.error_groups_investigation_id_investigations_id_fkey",
+        "e|fk|public.error_groups.error_groups_investigation_id_investigations_id_fkey",
+        "n|con|public.error_groups.error_groups_investigation_id_investigations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.error_groups",
+        "n|sch|public",
+        "n|tbl|public.investigations",
+        "n|sch|public",
+        "n|col|public.error_groups.investigation_id",
+        "n|col|public.investigations.id",
+        "e|uniqueness|public.investigations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "investigation_runs"
+      ],
+      "writes": [
+        "s|fk|public.investigation_runs.investigation_runs_investigation_id_investigations_id_fkey",
+        "n|fk|public.investigation_runs.investigation_runs_investigation_id_investigations_id_fkey",
+        "e|fk|public.investigation_runs.investigation_runs_investigation_id_investigations_id_fkey",
+        "n|con|public.investigation_runs.investigation_runs_investigation_id_investigations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.investigation_runs",
+        "n|sch|public",
+        "n|tbl|public.investigations",
+        "n|sch|public",
+        "n|col|public.investigation_runs.investigation_id",
+        "n|col|public.investigations.id",
+        "e|uniqueness|public.investigations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "log_events"
+      ],
+      "writes": [
+        "s|fk|public.log_events.log_events_investigation_id_investigations_id_fkey",
+        "n|fk|public.log_events.log_events_investigation_id_investigations_id_fkey",
+        "e|fk|public.log_events.log_events_investigation_id_investigations_id_fkey",
+        "n|con|public.log_events.log_events_investigation_id_investigations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.log_events",
+        "n|sch|public",
+        "n|tbl|public.investigations",
+        "n|sch|public",
+        "n|col|public.log_events.investigation_id",
+        "n|col|public.investigations.id",
+        "e|uniqueness|public.investigations.id"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "schema": "public",
+      "name": "error_groups",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "investigation_runs",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "investigations",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "log_events",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "investigation_status",
+      "values": [
+        "PENDING",
+        "PROCESSING",
+        "COMPLETED",
+        "FAILED"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "log_level",
+      "values": [
+        "TRACE",
+        "DEBUG",
+        "INFO",
+        "WARN",
+        "ERROR",
+        "FATAL"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "run_status",
+      "values": [
+        "PENDING",
+        "PROCESSING",
+        "COMPLETED",
+        "FAILED"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "investigation_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "fingerprint",
+      "type": "varchar(64)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "title",
+      "type": "varchar(500)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "level",
+      "type": "log_level",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "count",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "first_seen",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "last_seen",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigation_runs",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigation_runs",
+      "name": "investigation_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigation_runs",
+      "name": "question",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigation_runs",
+      "name": "status",
+      "type": "run_status",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'PENDING'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigation_runs",
+      "name": "summary",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigation_runs",
+      "name": "hypotheses",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'[]'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigation_runs",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigations",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigations",
+      "name": "name",
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigations",
+      "name": "status",
+      "type": "investigation_status",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'PENDING'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigations",
+      "name": "filename",
+      "type": "varchar(500)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigations",
+      "name": "total_events",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "investigations",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "investigation_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "timestamp",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "level",
+      "type": "log_level",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "service",
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "message",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "metadata",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "fingerprint",
+      "type": "varchar(64)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "error_groups_investigation_fingerprint_uidx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "investigation_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "fingerprint",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "error_groups_investigation_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "investigation_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "error_groups_count_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "count",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "investigation_runs",
+      "name": "investigation_runs_investigation_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "investigation_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "investigation_runs",
+      "name": "investigation_runs_created_at_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "investigations",
+      "name": "investigations_status_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "status",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "investigations",
+      "name": "investigations_created_at_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "log_events_investigation_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "investigation_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "log_events_timestamp_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "timestamp",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "log_events_level_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "level",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "log_events_fingerprint_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "fingerprint",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "log_events_investigation_timestamp_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "investigation_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "timestamp",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "error_groups_investigation_id_investigations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "investigation_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "investigations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "investigation_runs",
+      "name": "investigation_runs_investigation_id_investigations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "investigation_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "investigations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "log_events_investigation_id_investigations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "investigation_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "investigations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "error_groups",
+      "name": "error_groups_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "investigation_runs",
+      "name": "investigation_runs_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "investigations",
+      "name": "investigations_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "log_events",
+      "name": "log_events_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    }
+  ]
+}
