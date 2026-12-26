@@ -42,6 +42,7 @@ function query(overrides: Partial<LogEventQuery> = {}): LogEventQuery {
   return {
     page: 1,
     pageSize: 10,
+    sort: "newest",
     levels: [],
     search: null,
     from: null,
@@ -330,6 +331,54 @@ describe.skipIf(!dbAvailable)("log events database queries", () => {
       expect(noMatches?.total).toBe(0);
       expect(noMatches?.totalPages).toBe(0);
       expect(noMatches?.hasNextPage).toBe(false);
+    });
+  });
+
+  test("supports oldest and severity sorts with deterministic tie-breaking", async () => {
+    const { getInvestigationLogEventsForWorkspace } = await import(
+      "@/db/log-events"
+    );
+
+    await withInvestigation(async ({ workspaceId, investigationId }) => {
+      await createActiveUpload(workspaceId, investigationId, [
+        event("2024-01-15T10:00:00.000Z", "Info one", { level: "INFO" }),
+        event("2024-01-15T10:05:00.000Z", "Fatal one", { level: "FATAL" }),
+        event("2024-01-15T10:10:00.000Z", "Warn one", { level: "WARN" }),
+        event("2024-01-15T10:05:00.000Z", "Error one", { level: "ERROR" }),
+      ]);
+
+      const oldest = await getInvestigationLogEventsForWorkspace(
+        workspaceId,
+        investigationId,
+        query({ sort: "oldest" })
+      );
+      expect(oldest?.sort).toBe("oldest");
+      const oldestItems = oldest?.items ?? [];
+      expect(oldestItems[0]?.message).toBe("Info one");
+      expect(oldestItems[3]?.message).toBe("Warn one");
+      expect([oldestItems[1]?.message, oldestItems[2]?.message].sort()).toEqual(
+        ["Error one", "Fatal one"]
+      );
+      const oldestTimestamps = oldestItems.map((item) =>
+        Date.parse(item.timestamp)
+      );
+      expect(oldestTimestamps).toEqual([...oldestTimestamps].sort((a, b) => a - b));
+      if (oldestItems[1]?.timestamp === oldestItems[2]?.timestamp) {
+        expect(oldestItems[1]!.id < oldestItems[2]!.id).toBe(true);
+      }
+
+      const severity = await getInvestigationLogEventsForWorkspace(
+        workspaceId,
+        investigationId,
+        query({ sort: "severity" })
+      );
+      expect(severity?.sort).toBe("severity");
+      expect(severity?.items.map((item) => item.message)).toEqual([
+        "Fatal one",
+        "Error one",
+        "Warn one",
+        "Info one",
+      ]);
     });
   });
 

@@ -61,6 +61,25 @@ function isFileNotFoundError(error: unknown): boolean {
   );
 }
 
+function hasPgErrorCode(error: unknown, expectedCode: string): boolean {
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (typeof current !== "object" || current === null) {
+      return false;
+    }
+
+    const candidate = current as { code?: unknown; cause?: unknown };
+    if (candidate.code === expectedCode) {
+      return true;
+    }
+
+    current = candidate.cause;
+  }
+
+  return false;
+}
+
 export function isUnrecoverableIngestionError(
   error: unknown
 ): error is UnrecoverableIngestionError {
@@ -124,6 +143,12 @@ export async function processIngestionJob(
       throw new UnrecoverableIngestionError(
         "Uploaded file is no longer available."
       );
+    }
+    // A foreign-key violation on log_events means the upload generation was
+    // deleted (e.g. investigation deleted while processing). Retrying cannot
+    // succeed and must not recreate data.
+    if (hasPgErrorCode(error, "23503")) {
+      throw new UnrecoverableIngestionError("Upload is no longer available");
     }
     throw error;
   }

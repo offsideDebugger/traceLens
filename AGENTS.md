@@ -71,6 +71,13 @@ Current MVP scope:
   limits and queued/processing feedback, active-upload log explorer with
   paginated filters/search/time ranges (`GET /api/investigations/:id/events`),
   and integrated analysis + AI investigation states.
+- Hardening and polish (Day 6): deletion-during-processing temp-file cleanup and
+  orphan sweep, Docker Compose full stack with a shared `uploads_data` volume
+  and verification script, log explorer server-side `sort`, rename UI, AI run
+  history (`GET /api/investigations/:id/runs`), Redis-backed per-workspace rate
+  limiting (fail-open, not auth), non-destructive legacy fingerprint backfill,
+  consistent light/dark semantic theme with a System/Light/Dark toggle, and
+  route-handler integration tests.
 
 Out of scope for the MVP (see "What NOT to introduce"): authentication, RBAC,
 microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
@@ -94,7 +101,9 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
   workspace IDs are never read from request bodies or query params.
 - `components/` — client UI (`investigation-detail.tsx`,
   `investigation-analysis.tsx`, `log-explorer.tsx`,
-  `investigation-investigator.tsx`, `status-badge.tsx`).
+  `investigation-investigator.tsx`, `status-badge.tsx`,
+  `log-level-badge.tsx`, `theme-toggle.tsx`). Styling uses the semantic theme
+  tokens in `app/globals.css` (no hardcoded palette utilities).
 - `db/` — Drizzle schema (`schema.ts`), shared client (`dbClient.ts`), and data
   access (`investigations.ts`, `uploads.ts`, `analysis.ts`, `evidence.ts`,
   `log-events.ts`, `runs.ts`). Keep SQL/data access here.
@@ -102,13 +111,19 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
   `log-analysis.ts`, `log-events.ts`, `evidence-selection.ts`,
   `investigation-prompt.ts`, `investigation-response.ts`, `llm-client.ts`,
   `investigation-ai.ts`, `investigation-run-dto.ts`, `storage.ts`,
-  `queue.ts`, `ingestion.ts`, `ingestion-reconcile.ts`, `validation.ts`,
-  `workspace.ts`, `investigation-dto.ts`, `api.ts`, `client-errors.ts`,
-  `utils.ts`.
+  `queue.ts`, `ingestion.ts`, `ingestion-reconcile.ts`, `rate-limit.ts`,
+  `fingerprint-backfill.ts`, `validation.ts`, `workspace.ts`,
+  `investigation-dto.ts`, `api.ts`, `client-errors.ts`, `utils.ts`.
 - `worker/ingestion-worker.ts` — separate Bun process (`bun run worker`) that
   consumes the `log-ingestion` queue and runs periodic reconciliation.
-- `tests/` — Bun tests for parser, storage, ingestion, reconciliation, upload
-  generations, and workspace isolation.
+- `scripts/` — `verify-shared-upload-volume.ts` end-to-end shared-volume check
+  and `backfill-fingerprints.ts` legacy fingerprint backfill.
+- `Dockerfile` / `.dockerignore` / `docker-compose.yml` — local Postgres+Redis,
+  plus optional `api`/`worker` services under the `app` Compose profile sharing
+  the named volume `uploads_data` at `/app/.uploads`.
+- `tests/` — Bun tests for parser, storage, ingestion, reconciliation, cleanup,
+  upload generations, rate limiting, route handlers, AI, analysis, and
+  workspace isolation.
 - `drizzle/` — generated SQL migrations and snapshots.
 
 ## Database and worker architecture
@@ -135,12 +150,19 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
   (`INGESTION_BATCH_SIZE`, default 500) into that upload's events →
   `completeUploadById` atomically promotes it (deactivates/deletes old
   generations) or `failUploadById` marks only that attempt failed.
-- Worker skips stale/terminal uploads, retries transient failures (max 3
-  attempts, exponential backoff 2s), converts unrecoverable errors to BullMQ
-  `UnrecoverableError`, cleans temp files only after durable terminal state, and
-  runs `reconcileIngestionState` on startup and every 60s.
-- Reconciliation re-enqueues `PENDING` rows missing their job and finalizes
-  orphaned `PROCESSING` rows (5 min grace) or rows whose job is terminal.
+- Worker skips stale/terminal uploads (cleaning any `storageKey` carried in the
+  job payload), retries transient failures (max 3 attempts, exponential backoff
+  2s), converts unrecoverable errors (including a `23503` FK violation after an
+  upload is deleted mid-processing) to BullMQ `UnrecoverableError`, cleans temp
+  files only after durable terminal state, and runs `reconcileIngestionState` on
+  startup and every 60s.
+- Reconciliation re-enqueues `PENDING` rows missing their job, finalizes
+  orphaned `PROCESSING` rows (5 min grace) or rows whose job is terminal, and
+  sweeps generated upload files: terminal-row leftovers immediately and aged
+  unreferenced generated files after 10 minutes, never touching files for
+  `PENDING`/`PROCESSING` uploads or unrelated files. Investigation deletion
+  returns its upload storage keys so the API removes files best-effort after
+  the DB transaction commits.
 - Status DTO derives display status: in-progress latest upload → `PROCESSING`,
   active upload → `COMPLETED`, failed latest with no active → `FAILED`, else
   `PENDING`. `latestUpload` remains visible when a replacement fails.
@@ -189,7 +211,19 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
 - Log explorer reads only the active upload snapshot, is workspace-scoped and
   paginated (default 25, max 100 per page), and must never return staged events
   from an in-progress/replacement upload or fetch the whole dataset into the
-  browser.
+  browser. `sort` is a closed enum (`newest`/`oldest`/`severity`) mapped in a DB
+  switch — never interpolate raw query input into SQL. Unknown query params are
+  rejected with `400 VALIDATION_ERROR`.
+- Rate limiting is Redis fixed-window per workspace for upload and AI runs only;
+  it fails open with a log when Redis errors and is not authentication. Do not
+  present the anonymous workspace cookie as a security boundary.
+- Theme: use semantic tokens from `app/globals.css` for surfaces, text,
+  borders, controls, states, and charts; keep the no-flash inline script in
+  `app/layout.tsx` and the `tracelens-theme` localStorage key in sync with
+  `components/theme-toggle.tsx`. No hardcoded palette utility classes in UI.
+- Tests that touch BullMQ must run with no worker process consuming the queue
+  (stop both local `bun run worker` and the Docker `worker` service before
+  `bun test`).
 - Parser must never substitute the current time for missing/invalid timestamps;
   unknown fields are preserved in `log_events.metadata`.
 - Worker must be idempotent per upload generation on retries and clean temp
@@ -216,5 +250,5 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
 
 - `docs/PROJECT_STATE.md` — current state, schema, APIs, utilities, known issues.
 - `docs/IMPLEMENTATION_LOG.md` — milestones, decisions, migrations, tests.
-- `docs/DAY_3_HANDOFF.md`, `docs/DAY_4_HANDOFF.md`, `docs/DAY_5_HANDOFF.md` — milestone handoffs.
+- `docs/DAY_3_HANDOFF.md`, `docs/DAY_4_HANDOFF.md`, `docs/DAY_5_HANDOFF.md`, `docs/DAY_6_HANDOFF.md` — milestone handoffs.
 - `README.md` — setup and API overview.

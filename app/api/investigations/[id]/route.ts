@@ -10,6 +10,7 @@ import {
   zodErrorResponse,
 } from "@/lib/api";
 import { toInvestigationDto } from "@/lib/investigation-dto";
+import { deleteUploadedFilesBestEffort } from "@/lib/storage";
 import { createInvestigationSchema, isUuid } from "@/lib/validation";
 import { getCurrentWorkspaceId } from "@/lib/workspace";
 
@@ -109,10 +110,17 @@ export async function DELETE(
       return notFoundResponse();
     }
 
-    const deleted = await deleteInvestigationForWorkspace(workspaceId, id);
-    if (!deleted) {
+    const result = await deleteInvestigationForWorkspace(workspaceId, id);
+    if (!result.deleted) {
       return notFoundResponse();
     }
+
+    // Files are removed after the durable delete commits. A failed unlink is
+    // logged and retried by the worker's reconciliation file sweep.
+    await deleteUploadedFilesBestEffort(
+      result.storageKeys,
+      "investigation deleted"
+    );
 
     return new Response(null, { status: 204 });
   } catch (error) {

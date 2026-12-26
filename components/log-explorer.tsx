@@ -1,35 +1,25 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { LogLevelBadge } from "@/components/log-level-badge";
 import { getApiErrorMessage } from "@/lib/client-errors";
 import {
+  DEFAULT_LOG_EVENT_SORT,
+  LOG_EVENT_SORT_VALUES,
   LOG_LEVEL_VALUES,
   MAX_LOG_EVENT_SEARCH_LENGTH,
   type LogEventDto,
   type LogEventsPageDto,
+  type LogEventSort,
 } from "@/lib/log-events";
-import type { LogLevel } from "@/lib/log-parser";
 
 const PAGE_SIZE = 25;
 
-const LEVEL_STYLES: Record<LogLevel, string> = {
-  TRACE: "bg-zinc-100 text-zinc-600 border-zinc-200",
-  DEBUG: "bg-zinc-100 text-zinc-600 border-zinc-200",
-  INFO: "bg-sky-50 text-sky-700 border-sky-200",
-  WARN: "bg-amber-50 text-amber-700 border-amber-200",
-  ERROR: "bg-red-50 text-red-700 border-red-200",
-  FATAL: "bg-red-100 text-red-800 border-red-300",
+const SORT_LABELS: Record<LogEventSort, string> = {
+  newest: "Newest first",
+  oldest: "Oldest first",
+  severity: "Highest severity first",
 };
-
-function LevelBadge({ level }: { level: LogLevel }) {
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-wide ${LEVEL_STYLES[level] ?? LEVEL_STYLES.INFO}`}
-    >
-      {level}
-    </span>
-  );
-}
 
 function formatDateTime(value: string): string {
   const date = new Date(value);
@@ -70,39 +60,39 @@ function LogEventRow({ event }: { event: LogEventDto }) {
   return (
     <li className="p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <LevelBadge level={event.level} />
+        <LogLevelBadge level={event.level} />
         <time
           dateTime={event.timestamp}
           title={event.timestamp}
-          className="text-xs text-zinc-500"
+          className="text-xs text-muted-foreground"
         >
           {formatDateTime(event.timestamp)}
         </time>
         {event.service ? (
-          <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] text-zinc-600">
+          <span className="rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-[11px] text-muted-foreground">
             {event.service}
           </span>
         ) : null}
-        <span className="ml-auto font-mono text-[11px] text-zinc-400">
+        <span className="ml-auto font-mono text-[11px] text-muted-foreground">
           {event.id}
         </span>
       </div>
-      <p className="mt-2 break-words whitespace-pre-wrap text-sm text-zinc-800">
+      <p className="mt-2 break-words whitespace-pre-wrap text-sm text-foreground">
         {event.message || "(empty message)"}
       </p>
       {hasMetadata || event.fingerprint ? (
         <details className="mt-2">
-          <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-800">
+          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
             Event details
           </summary>
           <div className="mt-2 space-y-2">
             {event.fingerprint ? (
-              <p className="font-mono text-[11px] break-all text-zinc-500">
+              <p className="font-mono text-[11px] break-all text-muted-foreground">
                 Fingerprint: {event.fingerprint}
               </p>
             ) : null}
             {hasMetadata ? (
-              <pre className="max-h-48 overflow-auto rounded bg-zinc-900 p-2 text-[11px] text-zinc-100">
+              <pre className="max-h-48 overflow-auto rounded bg-code p-2 text-[11px] text-code-foreground">
                 {JSON.stringify(event.metadata, null, 2)}
               </pre>
             ) : null}
@@ -125,6 +115,7 @@ export function LogExplorer({
   const [fromInput, setFromInput] = useState("");
   const [toInput, setToInput] = useState("");
   const [applied, setApplied] = useState<AppliedFilters>(EMPTY_FILTERS);
+  const [sort, setSort] = useState<LogEventSort>(DEFAULT_LOG_EVENT_SORT);
   const [page, setPage] = useState(1);
 
   const [data, setData] = useState<LogEventsPageDto | null>(null);
@@ -148,6 +139,7 @@ export function LogExplorer({
         const params = new URLSearchParams();
         params.set("page", String(page));
         params.set("pageSize", String(PAGE_SIZE));
+        params.set("sort", sort);
         if (applied.level) {
           params.set("level", applied.level);
         }
@@ -198,7 +190,7 @@ export function LogExplorer({
     return () => {
       cancelled = true;
     };
-  }, [investigationId, applied, page, refreshKey, retryKey]);
+  }, [investigationId, applied, page, sort, refreshKey, retryKey]);
 
   function handleApplyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -246,17 +238,18 @@ export function LogExplorer({
 
   return (
     <section id="log-explorer" className="mb-6 space-y-4">
-      <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-900">Log explorer</h2>
-            <p className="mt-1 text-xs text-zinc-500">
-              Search and filter events from the active upload. Results are
-              paginated and loaded on demand.
+            <h2 className="text-sm font-semibold text-foreground">Log explorer</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Search, sort, and filter events from the active upload only.
+              Results are paginated and loaded on demand; an in-progress
+              replacement upload stays hidden until it completes.
             </p>
           </div>
           <span
-            className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-xs text-zinc-600"
+            className="rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-xs text-muted-foreground"
             aria-live="polite"
           >
             {data
@@ -269,7 +262,7 @@ export function LogExplorer({
           <div>
             <label
               htmlFor="log-explorer-search"
-              className="mb-1 block text-xs font-medium text-zinc-600"
+              className="mb-1 block text-xs font-medium text-muted-foreground"
             >
               Search
             </label>
@@ -280,15 +273,15 @@ export function LogExplorer({
               onChange={(event) => setSearchInput(event.target.value)}
               maxLength={MAX_LOG_EVENT_SEARCH_LENGTH}
               placeholder="Search log messages or service names"
-              className="h-9 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:outline-none"
+              className="h-9 w-full rounded-lg border border-border-strong bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none"
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label
                 htmlFor="log-explorer-level"
-                className="mb-1 block text-xs font-medium text-zinc-600"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
               >
                 Severity
               </label>
@@ -296,7 +289,7 @@ export function LogExplorer({
                 id="log-explorer-level"
                 value={level}
                 onChange={(event) => setLevel(event.target.value)}
-                className="h-9 w-full rounded-lg border border-zinc-300 bg-white px-2.5 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                className="h-9 w-full rounded-lg border border-border-strong bg-card px-2.5 text-sm text-foreground focus:border-ring focus:outline-none"
               >
                 <option value="">All levels</option>
                 {LOG_LEVEL_VALUES.map((value) => (
@@ -308,8 +301,31 @@ export function LogExplorer({
             </div>
             <div>
               <label
+                htmlFor="log-explorer-sort"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
+                Sort order
+              </label>
+              <select
+                id="log-explorer-sort"
+                value={sort}
+                onChange={(event) => {
+                  setSort(event.target.value as LogEventSort);
+                  setPage(1);
+                }}
+                className="h-9 w-full rounded-lg border border-border-strong bg-card px-2.5 text-sm text-foreground focus:border-ring focus:outline-none"
+              >
+                {LOG_EVENT_SORT_VALUES.map((value) => (
+                  <option key={value} value={value}>
+                    {SORT_LABELS[value]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label
                 htmlFor="log-explorer-from"
-                className="mb-1 block text-xs font-medium text-zinc-600"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
               >
                 From (local time)
               </label>
@@ -318,13 +334,13 @@ export function LogExplorer({
                 type="datetime-local"
                 value={fromInput}
                 onChange={(event) => setFromInput(event.target.value)}
-                className="h-9 w-full rounded-lg border border-zinc-300 bg-white px-2.5 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                className="h-9 w-full rounded-lg border border-border-strong bg-card px-2.5 text-sm text-foreground focus:border-ring focus:outline-none"
               />
             </div>
             <div>
               <label
                 htmlFor="log-explorer-to"
-                className="mb-1 block text-xs font-medium text-zinc-600"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
               >
                 To (local time)
               </label>
@@ -333,13 +349,13 @@ export function LogExplorer({
                 type="datetime-local"
                 value={toInput}
                 onChange={(event) => setToInput(event.target.value)}
-                className="h-9 w-full rounded-lg border border-zinc-300 bg-white px-2.5 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                className="h-9 w-full rounded-lg border border-border-strong bg-card px-2.5 text-sm text-foreground focus:border-ring focus:outline-none"
               />
             </div>
           </div>
 
           {filterError ? (
-            <p className="text-sm text-red-600" role="alert">
+            <p className="text-sm text-danger-fg" role="alert">
               {filterError}
             </p>
           ) : null}
@@ -348,7 +364,7 @@ export function LogExplorer({
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex h-9 items-center justify-center rounded-lg bg-zinc-900 px-3.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               Apply filters
             </button>
@@ -356,7 +372,7 @@ export function LogExplorer({
               type="button"
               onClick={handleClearFilters}
               disabled={loading}
-              className="inline-flex h-9 items-center justify-center rounded-lg border border-zinc-200 bg-white px-3.5 text-sm font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:border-border-strong hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
             >
               Clear
             </button>
@@ -366,42 +382,42 @@ export function LogExplorer({
 
       {error ? (
         <div
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          className="rounded-xl border border-danger-border bg-danger-bg p-4 text-sm text-danger-fg"
           role="alert"
         >
           <p>{error}</p>
           <button
             type="button"
             onClick={() => setRetryKey((key) => key + 1)}
-            className="mt-2 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+            className="mt-2 rounded-md border border-danger-border bg-card px-3 py-1.5 text-xs font-medium text-danger-fg hover:bg-danger-strong-bg"
           >
             Try again
           </button>
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-zinc-200 bg-white shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-3">
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+      <div className="rounded-xl border border-border bg-card shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Events
           </p>
           {loading && data ? (
-            <span className="text-xs text-zinc-400" aria-live="polite">
+            <span className="text-xs text-muted-foreground" aria-live="polite">
               Updating...
             </span>
           ) : null}
         </div>
 
         {loading && !data ? (
-          <p className="px-4 py-6 text-sm text-zinc-500">Loading log events...</p>
+          <p className="px-4 py-6 text-sm text-muted-foreground">Loading log events...</p>
         ) : data && data.items.length === 0 ? (
           <div className="px-4 py-8 text-center">
-            <p className="text-sm font-medium text-zinc-700">
+            <p className="text-sm font-medium text-foreground">
               {hasActiveFilters
                 ? "No events match the current filters"
                 : "No log events in the active upload"}
             </p>
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-muted-foreground">
               {hasActiveFilters
                 ? "Try widening the time range, changing the severity, or clearing the search."
                 : "Upload a JSONL log file to see events here."}
@@ -410,7 +426,7 @@ export function LogExplorer({
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="mt-3 rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                className="mt-3 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-subtle"
               >
                 Clear filters
               </button>
@@ -418,13 +434,13 @@ export function LogExplorer({
           </div>
         ) : data ? (
           <>
-            <ul className="divide-y divide-zinc-100">
+            <ul className="divide-y divide-border-subtle">
               {data.items.map((event) => (
                 <LogEventRow key={event.id} event={event} />
               ))}
             </ul>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 px-4 py-3">
-              <p className="text-xs text-zinc-500">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-4 py-3">
+              <p className="text-xs text-muted-foreground">
                 Page {data.page} of {Math.max(1, totalPages)}
                 {total > 0
                   ? ` · Showing ${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()} of ${total.toLocaleString()}`
@@ -435,7 +451,7 @@ export function LogExplorer({
                   type="button"
                   onClick={() => setPage((current) => Math.max(1, current - 1))}
                   disabled={!data.hasPreviousPage || loading}
-                  className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-border-strong hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Previous
                 </button>
@@ -443,7 +459,7 @@ export function LogExplorer({
                   type="button"
                   onClick={() => setPage((current) => current + 1)}
                   disabled={!data.hasNextPage || loading}
-                  className="rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-border-strong hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Next
                 </button>

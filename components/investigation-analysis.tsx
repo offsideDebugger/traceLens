@@ -1,27 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LogLevelBadge } from "@/components/log-level-badge";
 import { getApiErrorMessage } from "@/lib/client-errors";
 import type {
   ErrorGroupSummary,
   InvestigationAnalysisDto,
   TimelineEvent,
 } from "@/lib/log-analysis";
-import type { LogLevel } from "@/lib/log-parser";
-
-const LEVEL_STYLES: Record<LogLevel, string> = {
-  TRACE: "bg-zinc-100 text-zinc-600 border-zinc-200",
-  DEBUG: "bg-zinc-100 text-zinc-600 border-zinc-200",
-  INFO: "bg-sky-50 text-sky-700 border-sky-200",
-  WARN: "bg-amber-50 text-amber-700 border-amber-200",
-  ERROR: "bg-red-50 text-red-700 border-red-200",
-  FATAL: "bg-red-100 text-red-800 border-red-300",
-};
 
 const TIMELINE_KIND_STYLES: Record<TimelineEvent["kind"], string> = {
-  recurring_error: "bg-zinc-100 text-zinc-700 border-zinc-200",
-  error_spike: "bg-red-50 text-red-700 border-red-200",
-  volume_spike: "bg-amber-50 text-amber-700 border-amber-200",
+  recurring_error: "bg-muted text-foreground border-border",
+  error_spike: "bg-danger-bg text-danger-fg border-danger-border",
+  volume_spike: "bg-warning-bg text-warning-fg border-warning-border",
 };
 
 const TIMELINE_KIND_LABELS: Record<TimelineEvent["kind"], string> = {
@@ -29,16 +20,6 @@ const TIMELINE_KIND_LABELS: Record<TimelineEvent["kind"], string> = {
   error_spike: "Error spike",
   volume_spike: "Volume spike",
 };
-
-function LevelBadge({ level }: { level: LogLevel }) {
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-wide ${LEVEL_STYLES[level] ?? LEVEL_STYLES.INFO}`}
-    >
-      {level}
-    </span>
-  );
-}
 
 function formatDateTime(value: string): string {
   const date = new Date(value);
@@ -68,54 +49,54 @@ function formatBucketSize(seconds: number): string {
 
 function ErrorGroupsSection({ groups }: { groups: ErrorGroupSummary[] }) {
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
+    <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-zinc-900">
+          <h2 className="text-sm font-semibold text-foreground">
             Recurring errors
           </h2>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Grouped by deterministic fingerprint using severity, normalized
             message, and stack trace.
           </p>
         </div>
-        <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-xs text-zinc-600">
+        <span className="rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-xs text-muted-foreground">
           {groups.length} {groups.length === 1 ? "group" : "groups"}
         </span>
       </div>
 
       {groups.length === 0 ? (
-        <p className="mt-4 rounded-lg border border-dashed border-zinc-200 bg-zinc-50 px-4 py-5 text-sm text-zinc-500">
+        <p className="mt-4 rounded-lg border border-dashed border-border bg-surface-subtle px-4 py-5 text-sm text-muted-foreground">
           No recurring errors were found in the active upload.
         </p>
       ) : (
-        <ul className="mt-4 divide-y divide-zinc-100">
+        <ul className="mt-4 divide-y divide-border-subtle">
           {groups.map((group) => (
             <li key={group.fingerprint} className="py-3 first:pt-0 last:pb-0">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <LevelBadge level={group.level} />
-                    <p className="break-words text-sm font-medium text-zinc-900">
+                    <LogLevelBadge level={group.level} />
+                    <p className="break-words text-sm font-medium text-foreground">
                       {group.message || "(empty message)"}
                     </p>
                   </div>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     First seen {formatDateTime(group.firstSeen)} · Last seen{" "}
                     {formatDateTime(group.lastSeen)}
                   </p>
                   <p
-                    className="mt-1 truncate font-mono text-[11px] text-zinc-400"
+                    className="mt-1 truncate font-mono text-[11px] text-muted-foreground"
                     title={group.fingerprint}
                   >
                     Fingerprint: {group.fingerprint.slice(0, 16)}…
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="text-sm font-semibold text-zinc-900">
+                  <p className="text-sm font-semibold text-foreground">
                     {formatCount(group.count)}
                   </p>
-                  <p className="text-[11px] uppercase tracking-wide text-zinc-400">
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                     {group.count === 1 ? "occurrence" : "occurrences"}
                   </p>
                 </div>
@@ -152,13 +133,13 @@ function TimeDistributionSection({
   const lastBucket = buckets[buckets.length - 1];
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
+    <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-zinc-900">
+          <h2 className="text-sm font-semibold text-foreground">
             Event frequency over time
           </h2>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             {formatCount(analysis.totalEvents)} events and{" "}
             {formatCount(analysis.errorEvents)} errors in{" "}
             {formatBucketSize(analysis.timeDistribution.bucketSeconds)} buckets.
@@ -167,8 +148,8 @@ function TimeDistributionSection({
         <span
           className={`rounded-full border px-2.5 py-0.5 text-xs ${
             analysis.spikes.length > 0
-              ? "border-amber-200 bg-amber-50 text-amber-700"
-              : "border-zinc-200 bg-zinc-50 text-zinc-600"
+              ? "border-warning-border bg-warning-bg text-warning-fg"
+              : "border-border bg-surface-subtle text-muted-foreground"
           }`}
         >
           {analysis.spikes.length > 0
@@ -178,12 +159,12 @@ function TimeDistributionSection({
       </div>
 
       {buckets.length === 0 || !firstBucket || !lastBucket ? (
-        <p className="mt-4 rounded-lg border border-dashed border-zinc-200 bg-zinc-50 px-4 py-5 text-sm text-zinc-500">
+        <p className="mt-4 rounded-lg border border-dashed border-border bg-surface-subtle px-4 py-5 text-sm text-muted-foreground">
           No timestamped events to chart yet.
         </p>
       ) : (
         <>
-          <div className="mt-4 flex h-36 items-end gap-1 overflow-x-auto rounded-lg border border-zinc-100 bg-zinc-50/60 p-3">
+          <div className="mt-4 flex h-36 items-end gap-1 overflow-x-auto rounded-lg border border-border-subtle bg-chart-track p-3">
             {buckets.map((bucket) => {
               const isErrorSpike = errorSpikeStarts.has(bucket.start);
               const isVolumeSpike = volumeSpikeStarts.has(bucket.start);
@@ -211,16 +192,16 @@ function TimeDistributionSection({
                   <div
                     className={`relative w-full rounded-t ${
                       bucket.totalEvents === 0
-                        ? "bg-zinc-200"
+                        ? "bg-chart-empty"
                         : isSpike
-                          ? "bg-amber-500 ring-2 ring-amber-300"
-                          : "bg-zinc-700"
+                          ? "bg-chart-spike ring-2 ring-chart-spike-ring"
+                          : "bg-chart-event"
                     }`}
                     style={{ height: `${totalPercent}%` }}
                   >
                     {bucket.errorEvents > 0 ? (
                       <div
-                        className="absolute bottom-0 left-0 right-0 rounded-t bg-red-500"
+                        className="absolute bottom-0 left-0 right-0 rounded-t bg-chart-error"
                         style={{ height: `${errorPercent}%` }}
                       />
                     ) : null}
@@ -229,19 +210,19 @@ function TimeDistributionSection({
               );
             })}
           </div>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
             <span>{formatDateTime(firstBucket.start)}</span>
             <span className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-2 w-2 rounded-sm bg-zinc-700" />
+                <span className="inline-block h-2 w-2 rounded-sm bg-chart-event" />
                 Events
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-2 w-2 rounded-sm bg-red-500" />
+                <span className="inline-block h-2 w-2 rounded-sm bg-chart-error" />
                 Errors
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-2 w-2 rounded-sm bg-amber-500" />
+                <span className="inline-block h-2 w-2 rounded-sm bg-chart-spike" />
                 Spike
               </span>
             </span>
@@ -255,32 +236,32 @@ function TimeDistributionSection({
 
 function TimelineSection({ timeline }: { timeline: TimelineEvent[] }) {
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
-      <h2 className="text-sm font-semibold text-zinc-900">Incident timeline</h2>
-      <p className="mt-1 text-xs text-zinc-500">
+    <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+      <h2 className="text-sm font-semibold text-foreground">Incident timeline</h2>
+      <p className="mt-1 text-xs text-muted-foreground">
         Error spikes, volume spikes, and important recurring errors in
         chronological order.
       </p>
 
       {timeline.length === 0 ? (
-        <p className="mt-4 rounded-lg border border-dashed border-zinc-200 bg-zinc-50 px-4 py-5 text-sm text-zinc-500">
+        <p className="mt-4 rounded-lg border border-dashed border-border bg-surface-subtle px-4 py-5 text-sm text-muted-foreground">
           No notable incidents detected in the active upload.
         </p>
       ) : (
-        <ol className="mt-4 space-y-3 border-l border-zinc-200 pl-4">
+        <ol className="mt-4 space-y-3 border-l border-border pl-4">
           {timeline.map((item) => (
             <li key={item.id} className="relative">
               <span
-                className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white ${
+                className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card ${
                   item.kind === "error_spike"
-                    ? "bg-red-500"
+                    ? "bg-chart-error"
                     : item.kind === "volume_spike"
-                      ? "bg-amber-500"
-                      : "bg-zinc-500"
+                      ? "bg-chart-spike"
+                      : "bg-chart-5"
                 }`}
               />
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-zinc-500">
+                <span className="text-xs font-medium text-muted-foreground">
                   {formatDateTime(item.timestamp)}
                 </span>
                 <span
@@ -288,20 +269,20 @@ function TimelineSection({ timeline }: { timeline: TimelineEvent[] }) {
                 >
                   {TIMELINE_KIND_LABELS[item.kind]}
                 </span>
-                {item.level ? <LevelBadge level={item.level} /> : null}
-                <span className="text-[11px] text-zinc-400">
+                {item.level ? <LogLevelBadge level={item.level} /> : null}
+                <span className="text-[11px] text-muted-foreground">
                   {formatCount(item.count)}
                 </span>
               </div>
-              <p className="mt-1 text-sm font-medium text-zinc-900">
+              <p className="mt-1 text-sm font-medium text-foreground">
                 {item.title}
               </p>
               {item.message ? (
-                <p className="mt-0.5 break-words text-sm text-zinc-600">
+                <p className="mt-0.5 break-words text-sm text-muted-foreground">
                   {item.message}
                 </p>
               ) : null}
-              <p className="mt-0.5 text-xs text-zinc-500">{item.description}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{item.description}</p>
             </li>
           ))}
         </ol>
@@ -371,21 +352,21 @@ export function InvestigationAnalysis({
 
   if (loading && !analysis) {
     return (
-      <section className="mb-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
-        <h2 className="text-sm font-semibold text-zinc-900">Log analysis</h2>
-        <p className="mt-2 text-sm text-zinc-500">Loading analysis...</p>
+      <section className="mb-6 rounded-xl border border-border bg-card p-5 shadow-xs">
+        <h2 className="text-sm font-semibold text-foreground">Log analysis</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Loading analysis...</p>
       </section>
     );
   }
 
   if (error && !analysis) {
     return (
-      <section className="mb-6 rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+      <section className="mb-6 rounded-xl border border-danger-border bg-danger-bg p-5 text-sm text-danger-fg">
         <p>{error}</p>
         <button
           type="button"
           onClick={() => setRetryKey((key) => key + 1)}
-          className="mt-3 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+          className="mt-3 rounded-md border border-danger-border bg-card px-3 py-1.5 text-xs font-medium text-danger-fg hover:bg-danger-strong-bg"
         >
           Try again
         </button>
@@ -400,40 +381,40 @@ export function InvestigationAnalysis({
   return (
     <section className="mb-6 space-y-6">
       {error ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-xl border border-danger-border bg-danger-bg p-4 text-sm text-danger-fg">
           <p>{error}</p>
           <button
             type="button"
             onClick={() => setRetryKey((key) => key + 1)}
-            className="mt-2 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+            className="mt-2 rounded-md border border-danger-border bg-card px-3 py-1.5 text-xs font-medium text-danger-fg hover:bg-danger-strong-bg"
           >
             Try again
           </button>
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-900">
+            <h2 className="text-sm font-semibold text-foreground">
               Deterministic log analysis
             </h2>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Error groups, event frequency, and spikes from the active upload.
               No LLM required.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
-            <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="rounded-full border border-border bg-surface-subtle px-2.5 py-0.5">
               {formatCount(analysis.totalEvents)} events
             </span>
-            <span className="rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-red-700">
+            <span className="rounded-full border border-danger-border bg-danger-bg px-2.5 py-0.5 text-danger-fg">
               {formatCount(analysis.errorEvents)} errors
             </span>
           </div>
         </div>
         {analysis.firstEventAt && analysis.lastEventAt ? (
-          <p className="mt-3 text-xs text-zinc-500">
+          <p className="mt-3 text-xs text-muted-foreground">
             Activity window: {formatDateTime(analysis.firstEventAt)} to{" "}
             {formatDateTime(analysis.lastEventAt)}
           </p>

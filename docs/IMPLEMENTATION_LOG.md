@@ -126,3 +126,13 @@ No schema changes in M4 (Day 3) — the existing `log_events.fingerprint` column
 - **Remaining work**: see `docs/DAY_5_HANDOFF.md` (route-handler/UI integration tests, rename UI, run history, full-text search index if needed).
 - **Known issues**: see `docs/DAY_5_HANDOFF.md` and `docs/PROJECT_STATE.md` (substring search scans active upload, offset pagination, no sort options, no upload history).
 - **Next recommended task**: wait for user review of Day 5 before starting any further work.
+
+- **2026-12-26 (M7 / Day 6)**: reliability hardening, shared-volume verification, theme, tests.
+  - Deletion/cleanup: delete returns storage keys and removes files post-commit; job payload carries storageKey for stale cleanup; PG `23503` treated as unrecoverable deleted upload; reconciliation sweeps terminal leftovers and aged orphan generated files. Tests: `tests/cleanup.test.ts` (2), `tests/ingestion.test.ts` (+1 FK case), `tests/storage.test.ts` (+1 interrupted upload cleanup).
+  - Log explorer: closed sort enum (`newest`/`oldest`/`severity`) mapped server-side; unknown query params now rejected with 400; UI sort selector; updated `tests/log-events-query.test.ts`, `tests/log-events-db.test.ts`.
+  - UX/API: inline rename UI; `GET /api/investigations/:id/runs` + Recent runs panel; Redis fail-open per-workspace rate limits for upload/AI run with `429 RATE_LIMITED` + `Retry-After` (`tests/rate-limit.test.ts`, route-level 429 test); legacy NULL fingerprint backfill (`bun run db:backfill-fingerprints`, `tests/fingerprint-backfill.test.ts`).
+  - Theme: semantic light/dark CSS tokens in `app/globals.css`, `components/theme-toggle.tsx`, no-flash inline script in `app/layout.tsx`, migrated UI/charts to tokens; headless Edge screenshots verified dashboard/detail in light, dark, and system-dark.
+  - Docker: `Dockerfile`, `.dockerignore`, Compose `api`/`worker` under `app` profile sharing `uploads_data:/app/.uploads`; `scripts/verify-shared-upload-volume.ts` + `verify:shared-volume` passed against Compose worker; cross-container read/persistence across restart verified.
+  - Route-handler integration tests: `tests/routes.integration.test.ts` (8, includes mocked AI; no paid calls).
+  - Actual checks: `bun test` -> **119 pass, 0 fail** (683 expect calls, 18 files; workers stopped); `bun run typecheck` pass; `bun run lint` pass; `bun run build` pass; `docker compose --profile app build/up` pass; `VERIFY_COMPOSE_SERVICE=worker bun run verify:shared-volume` pass.
+  - No schema or migration changes. Handoff: `docs/DAY_6_HANDOFF.md`.

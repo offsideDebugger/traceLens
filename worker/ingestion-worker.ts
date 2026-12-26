@@ -56,6 +56,9 @@ const worker = new Worker<IngestionJobData, IngestionResult>(
 
     if (!upload) {
       console.log(`[worker] Skipping stale job ${job.id}: upload not found`);
+      if (job.data.storageKey) {
+        await cleanupUpload(job.data.storageKey, "stale missing upload");
+      }
       return { totalEvents: 0, malformedLines: 0 };
     }
 
@@ -63,6 +66,9 @@ const worker = new Worker<IngestionJobData, IngestionResult>(
       console.log(
         `[worker] Skipping stale job ${job.id}: upload already ${upload.status}`
       );
+      if (upload.storageKey) {
+        await cleanupUpload(upload.storageKey, "stale terminal upload");
+      }
       return {
         totalEvents: upload.totalEvents,
         malformedLines: upload.malformedLines,

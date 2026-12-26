@@ -15,6 +15,10 @@ import {
 import { toInvestigationDto } from "@/lib/investigation-dto";
 import { enqueueIngestionJob, getIngestionJobId } from "@/lib/queue";
 import {
+  checkRateLimit,
+  rateLimitExceededResponse,
+} from "@/lib/rate-limit";
+import {
   deleteUploadedFile,
   storeUpload,
   UploadValidationError,
@@ -51,6 +55,11 @@ export async function POST(
     const existing = await getInvestigationForWorkspace(workspaceId, id);
     if (!existing) {
       return notFoundResponse();
+    }
+
+    const uploadLimit = await checkRateLimit("upload", workspaceId);
+    if (!uploadLimit.allowed) {
+      return rateLimitExceededResponse(uploadLimit);
     }
 
     // Fast-path rejection; correctness comes from the atomic claim below.
@@ -99,7 +108,10 @@ export async function POST(
 
     let jobId = getIngestionJobId(uploadId);
     try {
-      const enqueued = await enqueueIngestionJob({ uploadId });
+      const enqueued = await enqueueIngestionJob({
+        uploadId,
+        storageKey: storedUpload.storageKey,
+      });
       jobId = enqueued.jobId;
     } catch (queueError) {
       // The upload row and file are durable. Do not roll back or delete them:

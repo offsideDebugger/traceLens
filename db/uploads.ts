@@ -79,6 +79,23 @@ export async function listNonTerminalUploads(
     .limit(limit);
 }
 
+export async function getUploadsByStorageKeys(
+  storageKeys: string[]
+): Promise<Pick<InvestigationUploadRow, "id" | "status" | "storageKey">[]> {
+  if (storageKeys.length === 0) {
+    return [];
+  }
+
+  return db
+    .select({
+      id: investigationUploads.id,
+      status: investigationUploads.status,
+      storageKey: investigationUploads.storageKey,
+    })
+    .from(investigationUploads)
+    .where(inArray(investigationUploads.storageKey, storageKeys));
+}
+
 export async function getUploadsForInvestigations(
   investigationIds: string[]
 ): Promise<InvestigationUploadRow[]> {

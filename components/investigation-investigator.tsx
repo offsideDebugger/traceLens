@@ -1,6 +1,13 @@
 "use client";
 
-import { useState, type SyntheticEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type SyntheticEvent,
+} from "react";
+import { LogLevelBadge } from "@/components/log-level-badge";
+import { StatusBadge } from "@/components/status-badge";
 import { getApiErrorMessage } from "@/lib/client-errors";
 import type { EvidenceEvent } from "@/lib/evidence-selection";
 import type {
@@ -8,23 +15,13 @@ import type {
   InvestigationRunDto,
 } from "@/lib/investigation-run-dto";
 import type { RunConfidence } from "@/lib/investigation-response";
-import type { LogLevel } from "@/lib/log-parser";
 
 const QUESTION_MAX_LENGTH = 1000;
 
-const LEVEL_STYLES: Record<LogLevel, string> = {
-  TRACE: "bg-zinc-100 text-zinc-600 border-zinc-200",
-  DEBUG: "bg-zinc-100 text-zinc-600 border-zinc-200",
-  INFO: "bg-sky-50 text-sky-700 border-sky-200",
-  WARN: "bg-amber-50 text-amber-700 border-amber-200",
-  ERROR: "bg-red-50 text-red-700 border-red-200",
-  FATAL: "bg-red-100 text-red-800 border-red-300",
-};
-
 const CONFIDENCE_STYLES: Record<RunConfidence, string> = {
-  low: "border-amber-200 bg-amber-50 text-amber-800",
-  medium: "border-sky-200 bg-sky-50 text-sky-700",
-  high: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  low: "border-warning-border bg-warning-bg text-warning-fg",
+  medium: "border-info-border bg-info-bg text-info-fg",
+  high: "border-success-border bg-success-bg text-success-fg",
 };
 
 const CONFIDENCE_LABELS: Record<RunConfidence, string> = {
@@ -32,16 +29,6 @@ const CONFIDENCE_LABELS: Record<RunConfidence, string> = {
   medium: "Medium confidence",
   high: "High confidence",
 };
-
-function LevelBadge({ level }: { level: LogLevel }) {
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-wide ${LEVEL_STYLES[level] ?? LEVEL_STYLES.INFO}`}
-    >
-      {level}
-    </span>
-  );
-}
 
 function ConfidenceBadge({ confidence }: { confidence: RunConfidence }) {
   return (
@@ -70,7 +57,7 @@ function EvidenceLink({
 }) {
   if (!availableIds.has(eventId)) {
     return (
-      <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[11px] text-zinc-400">
+      <span className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
         {eventId}
       </span>
     );
@@ -80,7 +67,7 @@ function EvidenceLink({
     <a
       href={`#evidence-${eventId}`}
       title={eventId}
-      className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[11px] text-zinc-700 hover:border-zinc-400 hover:bg-zinc-100"
+      className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-foreground hover:border-border-strong hover:bg-muted"
     >
       {eventId.slice(0, 8)}…
     </a>
@@ -96,7 +83,7 @@ function SupportingEventLinks({
 }) {
   if (eventIds.length === 0) {
     return (
-      <span className="text-[11px] text-zinc-400">
+      <span className="text-[11px] text-muted-foreground">
         No verified supporting event cited.
       </span>
     );
@@ -104,7 +91,7 @@ function SupportingEventLinks({
 
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      <span className="text-[11px] text-zinc-400">Evidence:</span>
+      <span className="text-[11px] text-muted-foreground">Evidence:</span>
       {eventIds.map((eventId) => (
         <EvidenceLink
           key={eventId}
@@ -128,18 +115,18 @@ function EvidenceList({
   );
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
+    <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-zinc-900">
+          <h3 className="text-sm font-semibold text-foreground">
             Selected evidence
           </h3>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Bounded evidence sent to the model. Only cited IDs are referenced in
             findings.
           </p>
         </div>
-        <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-xs text-zinc-600">
+        <span className="rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-xs text-muted-foreground">
           {evidence.length} {evidence.length === 1 ? "event" : "events"}
         </span>
       </div>
@@ -153,38 +140,38 @@ function EvidenceList({
               id={`evidence-${item.id}`}
               className={`scroll-mt-6 rounded-lg border p-3 ${
                 isCited
-                  ? "border-zinc-300 bg-zinc-50"
-                  : "border-zinc-100 bg-white"
+                  ? "border-border-strong bg-surface-subtle"
+                  : "border-border-subtle bg-card"
               }`}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <LevelBadge level={item.level} />
+                <LogLevelBadge level={item.level} />
                 {isCited ? (
-                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-700">
+                  <span className="rounded-full border border-success-border bg-success-bg px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-success-fg">
                     Cited
                   </span>
                 ) : null}
-                <span className="text-xs text-zinc-500">
+                <span className="text-xs text-muted-foreground">
                   {formatDateTime(item.timestamp)}
                 </span>
                 {item.service ? (
-                  <span className="text-xs text-zinc-500">
+                  <span className="text-xs text-muted-foreground">
                     · service {item.service}
                   </span>
                 ) : null}
-                <span className="ml-auto font-mono text-[11px] text-zinc-400">
+                <span className="ml-auto font-mono text-[11px] text-muted-foreground">
                   {item.id}
                 </span>
               </div>
-              <p className="mt-2 break-words whitespace-pre-wrap text-sm text-zinc-800">
+              <p className="mt-2 break-words whitespace-pre-wrap text-sm text-foreground">
                 {item.message || "(empty message)"}
               </p>
               {Object.keys(item.metadata).length > 0 ? (
                 <details className="mt-2">
-                  <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-800">
+                  <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
                     Metadata
                   </summary>
-                  <pre className="mt-2 max-h-48 overflow-auto rounded bg-zinc-900 p-2 text-[11px] text-zinc-100">
+                  <pre className="mt-2 max-h-48 overflow-auto rounded bg-code p-2 text-[11px] text-code-foreground">
                     {JSON.stringify(item.metadata, null, 2)}
                   </pre>
                 </details>
@@ -202,49 +189,58 @@ function RunResult({
   evidence,
 }: {
   run: InvestigationRunDto;
-  evidence: EvidenceEvent[];
+  evidence: EvidenceEvent[] | null;
 }) {
-  const availableIds = new Set(evidence.map((item) => item.id));
+  const availableIds = new Set((evidence ?? []).map((item) => item.id));
   const citedIds = new Set(run.supportingEventIds);
   const confidence = run.confidence ?? "low";
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-zinc-900">Answer</h3>
-            <p className="mt-1 break-words text-xs text-zinc-500">
+            <h3 className="text-sm font-semibold text-foreground">Answer</h3>
+            <p className="mt-1 break-words text-xs text-muted-foreground">
               Asked: {run.question}
             </p>
           </div>
           <ConfidenceBadge confidence={confidence} />
         </div>
 
-        <p className="mt-3 break-words whitespace-pre-wrap text-sm text-zinc-800">
-          {run.summary ?? "No summary was returned."}
-        </p>
+        {run.status === "FAILED" ? (
+          <p
+            className="mt-3 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger-fg"
+            role="alert"
+          >
+            {run.errorMessage ?? "This run failed."}
+          </p>
+        ) : (
+          <p className="mt-3 break-words whitespace-pre-wrap text-sm text-foreground">
+            {run.summary ?? "No summary was returned."}
+          </p>
+        )}
 
         {run.uncertainty ? (
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <div className="mt-4 rounded-lg border border-warning-border bg-warning-bg p-3 text-xs text-warning-fg">
             <p className="font-medium">Uncertainty</p>
             <p className="mt-1 whitespace-pre-wrap">{run.uncertainty}</p>
           </div>
         ) : null}
       </div>
 
-      <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
-        <h3 className="text-sm font-semibold text-zinc-900">Findings</h3>
+      <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+        <h3 className="text-sm font-semibold text-foreground">Findings</h3>
         {run.findings.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">No findings were returned.</p>
+          <p className="mt-3 text-sm text-muted-foreground">No findings were returned.</p>
         ) : (
           <ul className="mt-3 space-y-3">
             {run.findings.map((finding, index) => (
               <li
                 key={`${index}-${finding.statement}`}
-                className="rounded-lg border border-zinc-100 bg-zinc-50/60 p-3"
+                className="rounded-lg border border-border-subtle bg-surface-subtle/60 p-3"
               >
-                <p className="break-words text-sm text-zinc-800">
+                <p className="break-words text-sm text-foreground">
                   {finding.statement}
                 </p>
                 <div className="mt-2">
@@ -260,26 +256,26 @@ function RunResult({
       </div>
 
       {run.possibleExplanations.length > 0 ? (
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
-          <h3 className="text-sm font-semibold text-zinc-900">
+        <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+          <h3 className="text-sm font-semibold text-foreground">
             Possible explanations
           </h3>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             These are hypotheses, not confirmed causes.
           </p>
           <ul className="mt-3 space-y-3">
             {run.possibleExplanations.map((explanation, index) => (
               <li
                 key={`${index}-${explanation.title}`}
-                className="rounded-lg border border-zinc-100 p-3"
+                className="rounded-lg border border-border-subtle p-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-zinc-900">
+                  <p className="text-sm font-medium text-foreground">
                     {explanation.title}
                   </p>
                   <ConfidenceBadge confidence={explanation.confidence} />
                 </div>
-                <p className="mt-1 break-words text-sm text-zinc-700">
+                <p className="mt-1 break-words text-sm text-foreground">
                   {explanation.description}
                 </p>
                 <div className="mt-2">
@@ -298,11 +294,11 @@ function RunResult({
       run.recommendedNextSteps.length > 0 ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {run.missingInformation.length > 0 ? (
-            <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
-              <h3 className="text-sm font-semibold text-zinc-900">
+            <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+              <h3 className="text-sm font-semibold text-foreground">
                 Missing information
               </h3>
-              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-zinc-700">
+              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-foreground">
                 {run.missingInformation.map((item, index) => (
                   <li key={`${index}-${item}`} className="break-words">
                     {item}
@@ -312,11 +308,11 @@ function RunResult({
             </div>
           ) : null}
           {run.recommendedNextSteps.length > 0 ? (
-            <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
-              <h3 className="text-sm font-semibold text-zinc-900">
+            <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+              <h3 className="text-sm font-semibold text-foreground">
                 Recommended next steps
               </h3>
-              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-zinc-700">
+              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-foreground">
                 {run.recommendedNextSteps.map((item, index) => (
                   <li key={`${index}-${item}`} className="break-words">
                     {item}
@@ -328,7 +324,110 @@ function RunResult({
         </div>
       ) : null}
 
-      <EvidenceList evidence={evidence} citedIds={citedIds} />
+      {evidence ? (
+        <EvidenceList evidence={evidence} citedIds={citedIds} />
+      ) : (
+        <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+          <h3 className="text-sm font-semibold text-foreground">
+            Selected evidence
+          </h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Historical run: the selected evidence payload is not persisted.
+            Stored evidence IDs:{" "}
+            {run.evidenceEventIds.length > 0
+              ? run.evidenceEventIds.join(", ")
+              : "none"}
+            .
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RunHistory({
+  runs,
+  loading,
+  error,
+  selectedRunId,
+  onSelect,
+  onRetry,
+}: {
+  runs: InvestigationRunDto[] | null;
+  loading: boolean;
+  error: string | null;
+  selectedRunId: string | null;
+  onSelect: (run: InvestigationRunDto) => void;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">Recent runs</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Persisted questions and stored results for this investigation
+            (latest 20).
+          </p>
+        </div>
+        {runs ? (
+          <span className="rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-xs text-muted-foreground">
+            {runs.length} {runs.length === 1 ? "run" : "runs"}
+          </span>
+        ) : null}
+      </div>
+
+      {loading && !runs ? (
+        <p className="mt-3 text-sm text-muted-foreground">Loading run history...</p>
+      ) : error && !runs ? (
+        <div className="mt-3 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger-fg">
+          <p>{error}</p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-2 rounded-md border border-danger-border bg-card px-3 py-1.5 text-xs font-medium text-danger-fg hover:bg-danger-strong-bg"
+          >
+            Try again
+          </button>
+        </div>
+      ) : !runs || runs.length === 0 ? (
+        <p className="mt-3 rounded-lg border border-dashed border-border bg-surface-subtle px-4 py-4 text-sm text-muted-foreground">
+          No AI investigation runs recorded yet.
+        </p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {runs.map((run) => (
+            <li key={run.id}>
+              <button
+                type="button"
+                onClick={() => onSelect(run)}
+                aria-pressed={selectedRunId === run.id}
+                className={`w-full rounded-lg border p-3 text-left transition-colors ${
+                  selectedRunId === run.id
+                    ? "border-border-strong bg-surface-subtle"
+                    : "border-border bg-card hover:border-border-strong hover:bg-surface-subtle"
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge status={run.status} />
+                  {run.confidence ? (
+                    <ConfidenceBadge confidence={run.confidence} />
+                  ) : null}
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    {formatDateTime(run.createdAt)}
+                  </span>
+                </div>
+                <p className="mt-2 break-words text-sm font-medium text-foreground">
+                  {run.question}
+                </p>
+                <p className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground">
+                  {run.summary ?? run.errorMessage ?? "No stored result."}
+                </p>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -342,6 +441,44 @@ export function InvestigationInvestigator({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<InvestigationRunResponse | null>(null);
+  const [selectedHistorical, setSelectedHistorical] =
+    useState<InvestigationRunDto | null>(null);
+  const [history, setHistory] = useState<InvestigationRunDto[] | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    setHistoryError(null);
+
+    try {
+      const response = await fetch(
+        `/api/investigations/${investigationId}/runs`,
+        { cache: "no-store" }
+      );
+      const payload = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        setHistoryError(
+          getApiErrorMessage(payload, "Could not load AI run history.")
+        );
+        return;
+      }
+
+      const data = payload as { runs?: InvestigationRunDto[] };
+      setHistory(data.runs ?? []);
+    } catch {
+      setHistoryError(
+        "Could not load AI run history. Check your connection and try again."
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [investigationId]);
+
+  useEffect(() => {
+    void Promise.resolve().then(loadHistory);
+  }, [loadHistory]);
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -360,6 +497,7 @@ export function InvestigationInvestigator({
     setSubmitting(true);
     setError(null);
     setResult(null);
+    setSelectedHistorical(null);
 
     try {
       const response = await fetch(
@@ -379,10 +517,12 @@ export function InvestigationInvestigator({
             "Could not complete the AI investigation. Please try again."
           )
         );
+        void loadHistory();
         return;
       }
 
       setResult(payload as InvestigationRunResponse);
+      void loadHistory();
     } catch {
       setError(
         "Could not complete the AI investigation. Check your connection and try again."
@@ -394,11 +534,11 @@ export function InvestigationInvestigator({
 
   return (
     <section className="mb-6 space-y-4">
-      <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
-        <h2 className="text-sm font-semibold text-zinc-900">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+        <h2 className="text-sm font-semibold text-foreground">
           AI-assisted investigation
         </h2>
-        <p className="mt-1 text-xs text-zinc-500">
+        <p className="mt-1 text-xs text-muted-foreground">
           Ask a question about the active upload. Only a bounded set of relevant
           events is sent to the configured AI provider; deterministic analysis
           above remains independent. Conclusions should be checked against the
@@ -417,16 +557,16 @@ export function InvestigationInvestigator({
             rows={2}
             disabled={submitting}
             placeholder="e.g. Why did the error rate increase? What errors occurred around the spike?"
-            className="block w-full resize-y rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:opacity-70"
+            className="block w-full resize-y rounded-lg border border-border-strong bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-70"
           />
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[11px] text-muted-foreground">
               {question.trim().length}/{QUESTION_MAX_LENGTH} characters
             </p>
             <button
               type="submit"
               disabled={submitting || question.trim().length < 3}
-              className="inline-flex h-10 items-center justify-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? "Investigating..." : "Ask AI"}
             </button>
@@ -434,14 +574,14 @@ export function InvestigationInvestigator({
         </form>
 
         {submitting ? (
-          <p className="mt-3 text-xs text-zinc-500" aria-live="polite">
+          <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
             Selecting relevant evidence and asking the model...
           </p>
         ) : null}
 
         {error ? (
           <p
-            className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            className="mt-3 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger-fg"
             role="alert"
           >
             {error}
@@ -449,7 +589,25 @@ export function InvestigationInvestigator({
         ) : null}
       </div>
 
-      {result ? <RunResult run={result.run} evidence={result.evidence} /> : null}
+      {result ? (
+        <RunResult run={result.run} evidence={result.evidence} />
+      ) : selectedHistorical ? (
+        <RunResult run={selectedHistorical} evidence={null} />
+      ) : null}
+
+      <RunHistory
+        runs={history}
+        loading={historyLoading}
+        error={historyError}
+        selectedRunId={
+          selectedHistorical?.id ?? result?.run.id ?? null
+        }
+        onSelect={(run) => {
+          setResult(null);
+          setSelectedHistorical(run);
+        }}
+        onRetry={() => void loadHistory()}
+      />
     </section>
   );
 }

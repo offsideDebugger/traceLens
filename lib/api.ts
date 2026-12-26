@@ -13,7 +13,8 @@ export function errorResponse(
   status: number,
   code: string,
   message: string,
-  details?: string[] | Record<string, unknown>
+  details?: string[] | Record<string, unknown>,
+  headers?: Record<string, string>
 ): Response {
   const body: ApiErrorBody = {
     error: {
@@ -23,7 +24,7 @@ export function errorResponse(
     },
   };
 
-  return Response.json(body, { status });
+  return Response.json(body, { status, headers });
 }
 
 export function zodErrorResponse(error: z.ZodError): Response {

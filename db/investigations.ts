@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import db from "@/db/dbClient";
-import { investigations } from "@/db/schema";
+import { investigationUploads, investigations } from "@/db/schema";
 import {
   getUploadsForInvestigations,
   type InvestigationUploadRow,
@@ -131,19 +131,57 @@ export async function updateInvestigationNameForWorkspace(
   return investigation ?? null;
 }
 
+export interface DeleteInvestigationResult {
+  deleted: boolean;
+  storageKeys: string[];
+}
+
+/**
+ * Deletes a workspace-scoped investigation and returns the storage keys of its
+ * upload generations so the caller can remove staged/completed files after the
+ * database transaction commits. Locking the investigation row serializes with
+ * upload claim/completion/failure transitions.
+ */
 export async function deleteInvestigationForWorkspace(
   workspaceId: string,
   investigationId: string
-): Promise<boolean> {
-  const deleted = await db
-    .delete(investigations)
-    .where(
-      and(
-        eq(investigations.id, investigationId),
-        eq(investigations.workspaceId, workspaceId)
+): Promise<DeleteInvestigationResult> {
+  return db.transaction(async (tx) => {
+    const [investigation] = await tx
+      .select({ id: investigations.id })
+      .from(investigations)
+      .where(
+        and(
+          eq(investigations.id, investigationId),
+          eq(investigations.workspaceId, workspaceId)
+        )
       )
-    )
-    .returning({ id: investigations.id });
+      .limit(1)
+      .for("update");
 
-  return deleted.length > 0;
+    if (!investigation) {
+      return { deleted: false, storageKeys: [] };
+    }
+
+    const uploads = await tx
+      .select({ storageKey: investigationUploads.storageKey })
+      .from(investigationUploads)
+      .where(eq(investigationUploads.investigationId, investigationId));
+
+    await tx
+      .delete(investigations)
+      .where(
+        and(
+          eq(investigations.id, investigationId),
+          eq(investigations.workspaceId, workspaceId)
+        )
+      );
+
+    return {
+      deleted: true,
+      storageKeys: uploads
+        .map((upload) => upload.storageKey)
+        .filter((key): key is string => Boolean(key)),
+    };
+  });
 }

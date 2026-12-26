@@ -124,7 +124,7 @@ describe.skipIf(!dbAvailable)("investigation workspace isolation", () => {
       workspaceB,
       investigationAId
     );
-    expect(deleted).toBe(false);
+    expect(deleted).toEqual({ deleted: false, storageKeys: [] });
 
     const unchanged = await getInvestigationForWorkspace(
       workspaceA,
@@ -150,15 +150,15 @@ describe.skipIf(!dbAvailable)("investigation workspace isolation", () => {
     );
     expect(renamed?.name).toBe("Renamed investigation");
 
-    expect(await deleteInvestigationForWorkspace(workspaceA, created.id)).toBe(
-      true
-    );
+    expect(
+      await deleteInvestigationForWorkspace(workspaceA, created.id)
+    ).toEqual({ deleted: true, storageKeys: [] });
     expect(
       await getInvestigationForWorkspace(workspaceA, created.id)
     ).toBeNull();
-    expect(await deleteInvestigationForWorkspace(workspaceA, created.id)).toBe(
-      false
-    );
+    expect(
+      await deleteInvestigationForWorkspace(workspaceA, created.id)
+    ).toEqual({ deleted: false, storageKeys: [] });
   });
 
   test("request validation rejects a body-supplied workspaceId", async () => {

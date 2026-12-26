@@ -1,10 +1,10 @@
 import type { InvestigationDto } from "@/lib/investigation-dto";
 
 const STATUS_STYLES: Record<InvestigationDto["status"], string> = {
-  PENDING: "bg-zinc-100 text-zinc-700 border-zinc-200",
-  PROCESSING: "bg-amber-50 text-amber-700 border-amber-200",
-  COMPLETED: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  FAILED: "bg-red-50 text-red-700 border-red-200",
+  PENDING: "border-border bg-muted text-muted-foreground",
+  PROCESSING: "border-warning-border bg-warning-bg text-warning-fg",
+  COMPLETED: "border-success-border bg-success-bg text-success-fg",
+  FAILED: "border-danger-border bg-danger-bg text-danger-fg",
 };
 
 export function StatusBadge({

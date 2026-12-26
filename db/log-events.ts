@@ -1,5 +1,6 @@
 import {
   and,
+  asc,
   desc,
   eq,
   gte,
@@ -15,8 +16,36 @@ import type {
   LogEventDto,
   LogEventQuery,
   LogEventsPageDto,
+  LogEventSort,
 } from "@/lib/log-events";
 import type { LogLevel } from "@/lib/log-parser";
+
+/**
+ * Ordering is selected from a closed set of validated sort modes. Raw client
+ * input is never interpolated into SQL ordering.
+ */
+function buildLogEventOrderBy(sort: LogEventSort) {
+  switch (sort) {
+    case "oldest":
+      return [asc(logEvents.timestamp), asc(logEvents.id)];
+    case "severity":
+      return [
+        sql`case ${logEvents.level}
+          when 'FATAL' then 0
+          when 'ERROR' then 1
+          when 'WARN' then 2
+          when 'INFO' then 3
+          when 'DEBUG' then 4
+          else 5
+        end`,
+        desc(logEvents.timestamp),
+        desc(logEvents.id),
+      ];
+    case "newest":
+    default:
+      return [desc(logEvents.timestamp), desc(logEvents.id)];
+  }
+}
 
 function buildLogEventConditions(uploadId: string, query: LogEventQuery): SQL[] {
   const conditions: SQL[] = [eq(logEvents.uploadId, uploadId)];
@@ -72,7 +101,7 @@ export async function listLogEventsForUpload(
       })
       .from(logEvents)
       .where(where)
-      .orderBy(desc(logEvents.timestamp), desc(logEvents.id))
+      .orderBy(...buildLogEventOrderBy(query.sort))
       .limit(query.pageSize)
       .offset(offset),
   ]);
@@ -117,6 +146,7 @@ export async function getInvestigationLogEventsForWorkspace(
       items: [],
       page: query.page,
       pageSize: query.pageSize,
+      sort: query.sort,
       total: 0,
       totalPages: 0,
       hasNextPage: false,
@@ -133,6 +163,7 @@ export async function getInvestigationLogEventsForWorkspace(
     items,
     page: query.page,
     pageSize: query.pageSize,
+    sort: query.sort,
     total,
     totalPages,
     hasNextPage: query.page < totalPages,

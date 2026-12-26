@@ -7,6 +7,9 @@ export const INGESTION_MAX_ATTEMPTS = 3;
 
 export interface IngestionJobData {
   uploadId: string;
+  // Included so stale jobs (e.g. after investigation deletion) can still clean
+  // up their temp file. Optional for jobs enqueued before this field existed.
+  storageKey?: string;
 }
 
 export function getIngestionJobId(uploadId: string): string {

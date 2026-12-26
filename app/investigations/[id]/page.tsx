@@ -19,7 +19,9 @@ export default function InvestigationPage({
     <Suspense
       fallback={
         <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-12">
-          <p className="text-sm text-zinc-500">Loading investigation...</p>
+          <p className="text-sm text-muted-foreground">
+            Loading investigation...
+          </p>
         </main>
       }
     >

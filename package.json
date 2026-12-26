@@ -12,9 +12,13 @@
     "test": "bun test",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
+    "stack:up": "docker compose --profile app up -d --build",
+    "stack:down": "docker compose --profile app down",
+    "verify:shared-volume": "bun scripts/verify-shared-upload-volume.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:backfill-fingerprints": "bun scripts/backfill-fingerprints.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

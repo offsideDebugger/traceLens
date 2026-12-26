@@ -7,15 +7,6 @@ import {
 import { listLogEventsQuerySchema, isUuid } from "@/lib/validation";
 import { getCurrentWorkspaceId } from "@/lib/workspace";
 
-const QUERY_PARAM_KEYS = [
-  "page",
-  "pageSize",
-  "level",
-  "search",
-  "from",
-  "to",
-] as const;
-
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -34,11 +25,10 @@ export async function GET(
 
     const url = new URL(request.url);
     const rawQuery: Record<string, string> = {};
-    for (const key of QUERY_PARAM_KEYS) {
+    // Pass every provided parameter to the strict schema so unknown query
+    // keys are rejected instead of silently ignored.
+    for (const key of new Set(url.searchParams.keys())) {
       const values = url.searchParams.getAll(key);
-      if (values.length === 0) {
-        continue;
-      }
       rawQuery[key] =
         key === "level" ? values.join(",") : values[values.length - 1] ?? "";
     }
@@ -54,6 +44,7 @@ export async function GET(
       {
         page: parsed.data.page,
         pageSize: parsed.data.pageSize,
+        sort: parsed.data.sort,
         levels: parsed.data.level,
         search: parsed.data.search ?? null,
         from: parsed.data.from ?? null,

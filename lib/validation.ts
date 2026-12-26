@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   DEFAULT_LOG_EVENTS_PAGE_SIZE,
+  DEFAULT_LOG_EVENT_SORT,
+  LOG_EVENT_SORT_VALUES,
   LOG_LEVEL_VALUES,
   MAX_LOG_EVENTS_PAGE_SIZE,
   MAX_LOG_EVENT_SEARCH_LENGTH,
@@ -118,6 +120,16 @@ const logEventDateParamSchema = z.preprocess(
   z.date().optional()
 );
 
+const logEventSortParamSchema = z.preprocess(
+  (value) => {
+    if (value === undefined || value === null || value === "") {
+      return undefined;
+    }
+    return typeof value === "string" ? value.trim().toLowerCase() : value;
+  },
+  z.enum(LOG_EVENT_SORT_VALUES).optional().default(DEFAULT_LOG_EVENT_SORT)
+);
+
 export const listLogEventsQuerySchema = z
   .object({
     page: queryIntegerParam(1, 100000),
@@ -129,6 +141,7 @@ export const listLogEventsQuerySchema = z
     search: logEventSearchParamSchema,
     from: logEventDateParamSchema,
     to: logEventDateParamSchema,
+    sort: logEventSortParamSchema,
   })
   .strict()
   .superRefine((value, ctx) => {

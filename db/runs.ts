@@ -1,4 +1,4 @@
-import { and, inArray, eq } from "drizzle-orm";
+import { and, desc, inArray, eq } from "drizzle-orm";
 import db from "@/db/dbClient";
 import { getInvestigationForWorkspace } from "@/db/investigations";
 import { investigationRuns } from "@/db/schema";
@@ -135,6 +135,32 @@ export async function failInvestigationRun(
     .returning();
 
   return run ?? null;
+}
+
+/**
+ * Lists recent runs for a workspace-scoped investigation, newest first.
+ * Returns null for unknown or cross-workspace investigations.
+ */
+export async function listInvestigationRunsForWorkspace(
+  workspaceId: string,
+  investigationId: string,
+  limit = 20
+): Promise<InvestigationRunRow[] | null> {
+  const investigation = await getInvestigationForWorkspace(
+    workspaceId,
+    investigationId
+  );
+  if (!investigation) {
+    return null;
+  }
+
+  const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), 50);
+  return db
+    .select()
+    .from(investigationRuns)
+    .where(eq(investigationRuns.investigationId, investigationId))
+    .orderBy(desc(investigationRuns.createdAt), desc(investigationRuns.id))
+    .limit(safeLimit);
 }
 
 export async function getInvestigationRunById(

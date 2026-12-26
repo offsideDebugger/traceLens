@@ -64,6 +64,18 @@ export function getUploadDir(): string {
  * Resolve a storage key inside the upload directory, refusing path traversal.
  * Storage keys are generated server-side and never derived from user input.
  */
+const GENERATED_STORAGE_KEY_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i;
+
+/**
+ * True when a filename matches the server-generated
+ * `${investigationId}-${uploadId}.jsonl` upload key format. Used by cleanup
+ * sweeps so unrelated files are never touched.
+ */
+export function isGeneratedUploadStorageKey(filename: string): boolean {
+  return GENERATED_STORAGE_KEY_PATTERN.test(filename);
+}
+
 export function resolveUploadPath(storageKey: string): string {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(storageKey)) {
     throw new Error("Invalid upload storage key");
@@ -379,4 +391,27 @@ export async function deleteUploadedFile(storageKey: string): Promise<void> {
       throw error;
     }
   }
+}
+
+/**
+ * Best-effort removal of a list of storage keys. Errors are logged and never
+ * throw so callers can finish the primary operation; the reconciliation sweep
+ * retries any files left behind.
+ */
+export async function deleteUploadedFilesBestEffort(
+  storageKeys: string[],
+  context: string
+): Promise<void> {
+  await Promise.all(
+    storageKeys.map(async (storageKey) => {
+      try {
+        await deleteUploadedFile(storageKey);
+      } catch (error) {
+        console.error(
+          `[cleanup] Failed to delete upload file (${context}, key=${storageKey}):`,
+          error
+        );
+      }
+    })
+  );
 }

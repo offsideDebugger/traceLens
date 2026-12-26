@@ -1,3 +1,4 @@
+import { listInvestigationRunsForWorkspace } from "@/db/runs";
 import {
   errorResponse,
   handleRouteError,
@@ -5,12 +6,46 @@ import {
   readJsonBody,
   zodErrorResponse,
 } from "@/lib/api";
-import { runInvestigationForWorkspace } from "@/lib/investigation-ai";
+import {
+  runInvestigationForWorkspace,
+  toInvestigationRunDto,
+} from "@/lib/investigation-ai";
+import {
+  checkRateLimit,
+  rateLimitExceededResponse,
+} from "@/lib/rate-limit";
 import {
   createInvestigationRunSchema,
   isUuid,
 } from "@/lib/validation";
 import { getCurrentWorkspaceId } from "@/lib/workspace";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+
+    if (!isUuid(id)) {
+      return notFoundResponse();
+    }
+
+    const workspaceId = await getCurrentWorkspaceId();
+    if (!workspaceId) {
+      return notFoundResponse();
+    }
+
+    const runs = await listInvestigationRunsForWorkspace(workspaceId, id);
+    if (!runs) {
+      return notFoundResponse();
+    }
+
+    return Response.json({ runs: runs.map(toInvestigationRunDto) });
+  } catch (error) {
+    return handleRouteError("GET /api/investigations/:id/runs", error);
+  }
+}
 
 export async function POST(
   request: Request,
@@ -36,6 +71,11 @@ export async function POST(
     const parsed = createInvestigationRunSchema.safeParse(body.data);
     if (!parsed.success) {
       return zodErrorResponse(parsed.error);
+    }
+
+    const aiLimit = await checkRateLimit("ai_run", workspaceId);
+    if (!aiLimit.allowed) {
+      return rateLimitExceededResponse(aiLimit);
     }
 
     const result = await runInvestigationForWorkspace({

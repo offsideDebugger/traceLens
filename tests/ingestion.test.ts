@@ -19,6 +19,7 @@ interface FakeStoreOptions {
   markCompletedResult?: boolean;
   markFailedResult?: boolean;
   failInsert?: boolean;
+  insertError?: unknown;
   failMarkFailed?: boolean;
 }
 
@@ -45,6 +46,9 @@ function createFakeStore(options: FakeStoreOptions = {}) {
     async insertEvents(_uploadId, events) {
       order.push("insertEvents");
       calls.batches.push(events);
+      if (options.insertError !== undefined) {
+        throw options.insertError;
+      }
       if (options.failInsert) {
         throw new Error("simulated database outage");
       }
@@ -277,6 +281,35 @@ describe("worker ingestion processing", () => {
     await expect(
       finalizeIngestionFailure(store, job.uploadId, new Error("boom"))
     ).rejects.toThrow("simulated failure-persistence outage");
+  });
+
+  test("treats a deleted upload foreign-key violation as unrecoverable", async () => {
+    await withTempFile(
+      `${JSON.stringify({
+        timestamp: "2024-01-15T10:00:00Z",
+        level: "info",
+        message: "hello",
+      })}\n`,
+      async (filePath) => {
+        const { store, calls } = createFakeStore({
+          insertError: { cause: { code: "23503" } },
+        });
+
+        let caught: unknown;
+        try {
+          await processIngestionJob(job, store, { filePath });
+        } catch (error) {
+          caught = error;
+        }
+
+        expect(caught).toBeInstanceOf(UnrecoverableIngestionError);
+        expect(isUnrecoverableIngestionError(caught)).toBe(true);
+        expect(getSafeFailureMessage(caught)).toBe(
+          "Upload is no longer available"
+        );
+        expect(calls.completed).toEqual([]);
+      }
+    );
   });
 
   test("uses stable, unique job ids per upload", () => {

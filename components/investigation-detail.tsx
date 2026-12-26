@@ -66,6 +66,10 @@ export function InvestigationDetail({
   const [notFound, setNotFound] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -275,6 +279,70 @@ export function InvestigationDetail({
     }
   }
 
+  function startRename() {
+    if (!investigation || renaming) {
+      return;
+    }
+    setNameInput(investigation.name);
+    setRenameError(null);
+    setEditingName(true);
+  }
+
+  function cancelRename() {
+    if (renaming) {
+      return;
+    }
+    setEditingName(false);
+    setRenameError(null);
+  }
+
+  async function handleRename(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!investigation || renaming) {
+      return;
+    }
+
+    const trimmed = nameInput.trim();
+    if (!trimmed) {
+      setRenameError("Please enter an investigation name.");
+      return;
+    }
+    if (trimmed.length > 255) {
+      setRenameError("Name must be at most 255 characters.");
+      return;
+    }
+
+    setRenaming(true);
+    setRenameError(null);
+
+    try {
+      const response = await fetch(
+        `/api/investigations/${investigationId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: trimmed }),
+        }
+      );
+      const payload = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        setRenameError(
+          getApiErrorMessage(payload, "Could not rename the investigation.")
+        );
+        return;
+      }
+
+      setInvestigation(payload as InvestigationDto);
+      setEditingName(false);
+    } catch {
+      setRenameError("Could not rename the investigation. Please try again.");
+    } finally {
+      setRenaming(false);
+    }
+  }
+
   async function handleDelete() {
     if (!investigation || deleting) {
       return;
@@ -316,7 +384,7 @@ export function InvestigationDetail({
   if (loading) {
     return (
       <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-12">
-        <p className="text-sm text-zinc-500">Loading investigation...</p>
+        <p className="text-sm text-muted-foreground">Loading investigation...</p>
       </main>
     );
   }
@@ -324,16 +392,16 @@ export function InvestigationDetail({
   if (notFound) {
     return (
       <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-12">
-        <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center">
-          <h1 className="text-lg font-semibold text-zinc-900">
+        <div className="rounded-xl border border-border bg-card p-8 text-center">
+          <h1 className="text-lg font-semibold text-foreground">
             Investigation not found
           </h1>
-          <p className="mt-2 text-sm text-zinc-500">
+          <p className="mt-2 text-sm text-muted-foreground">
             It may not exist or may belong to another workspace.
           </p>
           <Link
             href="/"
-            className="mt-4 inline-flex rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
+            className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
           >
             Back to investigations
           </Link>
@@ -348,17 +416,17 @@ export function InvestigationDetail({
         <div className="mb-6">
           <Link
             href="/"
-            className="text-sm font-medium text-zinc-500 hover:text-zinc-900"
+            className="text-sm font-medium text-muted-foreground hover:text-foreground"
           >
             ← All investigations
           </Link>
         </div>
-        <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+        <div className="rounded-xl border border-danger-border bg-danger-bg p-5 text-sm text-danger-fg">
           <p>{loadError ?? "Could not load this investigation."}</p>
           <button
             type="button"
             onClick={retryLoad}
-            className="mt-3 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+            className="mt-3 rounded-md border border-danger-border bg-card px-3 py-1.5 text-xs font-medium text-danger-fg hover:bg-danger-strong-bg"
           >
             Try again
           </button>
@@ -374,18 +442,68 @@ export function InvestigationDetail({
       <div className="mb-6">
         <Link
           href="/"
-          className="text-sm font-medium text-zinc-500 hover:text-zinc-900"
+          className="text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           ← All investigations
         </Link>
       </div>
 
       <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="break-words text-2xl font-semibold tracking-tight text-zinc-950">
-            {investigation.name}
-          </h1>
-          <p className="mt-1 text-xs text-zinc-500">
+        <div className="min-w-0 flex-1">
+          {editingName ? (
+            <form onSubmit={handleRename} className="max-w-md space-y-2">
+              <label htmlFor="investigation-rename" className="sr-only">
+                Investigation name
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id="investigation-rename"
+                  type="text"
+                  value={nameInput}
+                  onChange={(event) => setNameInput(event.target.value)}
+                  maxLength={255}
+                  autoFocus
+                  disabled={renaming}
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-border-strong bg-card px-3 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:opacity-60"
+                />
+                <button
+                  type="submit"
+                  disabled={renaming}
+                  className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {renaming ? "Saving..." : "Save"}
+                </button>
+                <button
+                  type="button"
+                  onClick={cancelRename}
+                  disabled={renaming}
+                  className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-border-strong hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+              </div>
+              {renameError ? (
+                <p className="text-sm text-danger-fg" role="alert">
+                  {renameError}
+                </p>
+              ) : null}
+            </form>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="break-words text-2xl font-semibold tracking-tight text-foreground">
+                {investigation.name}
+              </h1>
+              <button
+                type="button"
+                onClick={startRename}
+                className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                aria-label="Rename investigation"
+              >
+                Rename
+              </button>
+            </div>
+          )}
+          <p className="mt-1 text-xs text-muted-foreground">
             Created {new Date(investigation.createdAt).toLocaleString()}
           </p>
         </div>
@@ -400,7 +518,7 @@ export function InvestigationDetail({
                 ? "Wait for processing to finish before deleting"
                 : "Delete investigation"
             }
-            className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-red-600 transition-colors hover:border-red-200 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-danger-fg transition-colors hover:border-danger-border hover:bg-danger-bg disabled:cursor-not-allowed disabled:opacity-60"
           >
             {deleting ? "Deleting..." : "Delete"}
           </button>
@@ -409,7 +527,7 @@ export function InvestigationDetail({
 
       {deleteError ? (
         <p
-          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mb-4 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-sm text-danger-fg"
           role="alert"
         >
           {deleteError}
@@ -417,27 +535,27 @@ export function InvestigationDetail({
       ) : null}
 
       <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             File
           </p>
-          <p className="mt-1 truncate text-sm font-medium text-zinc-900">
+          <p className="mt-1 truncate text-sm font-medium text-foreground">
             {investigation.filename ?? "No file uploaded"}
           </p>
         </div>
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Total events
           </p>
-          <p className="mt-1 text-sm font-medium text-zinc-900">
+          <p className="mt-1 text-sm font-medium text-foreground">
             {investigation.totalEvents.toLocaleString()}
           </p>
         </div>
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Malformed lines skipped
           </p>
-          <p className="mt-1 text-sm font-medium text-zinc-900">
+          <p className="mt-1 text-sm font-medium text-foreground">
             {investigation.malformedLines.toLocaleString()}
           </p>
         </div>
@@ -446,12 +564,12 @@ export function InvestigationDetail({
       <section
         className={`mb-6 rounded-xl border p-4 text-sm ${
           investigation.status === "COMPLETED"
-            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+            ? "border-success-border bg-success-bg text-success-fg"
             : investigation.status === "FAILED"
-              ? "border-red-200 bg-red-50 text-red-800"
+              ? "border-danger-border bg-danger-bg text-danger-fg"
               : investigation.status === "PROCESSING"
-                ? "border-amber-200 bg-amber-50 text-amber-800"
-                : "border-zinc-200 bg-white text-zinc-700"
+                ? "border-warning-border bg-warning-bg text-warning-fg"
+                : "border-border bg-card text-foreground"
         }`}
         aria-live="polite"
       >
@@ -510,7 +628,7 @@ export function InvestigationDetail({
 
       {investigation.status === "COMPLETED" &&
       investigation.latestUpload?.status === "FAILED" ? (
-        <section className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <section className="mb-6 rounded-xl border border-danger-border bg-danger-bg p-4 text-sm text-danger-fg">
           <p className="font-medium">Latest replacement upload failed</p>
           <p className="mt-1">
             {investigation.latestUpload.errorMessage ??
@@ -541,11 +659,11 @@ export function InvestigationDetail({
         />
       ) : null}
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
-        <h2 className="text-sm font-semibold text-zinc-900">
+      <section className="rounded-xl border border-border bg-card p-5 shadow-xs">
+        <h2 className="text-sm font-semibold text-foreground">
           Upload log file
         </h2>
-        <p className="mt-1 text-xs text-zinc-500">
+        <p className="mt-1 text-xs text-muted-foreground">
           Accepted formats: JSONL (.jsonl or .ndjson). One JSON log event per
           line. Maximum size: {formatFileSize(investigation.maxUploadBytes)}.
         </p>
@@ -558,12 +676,12 @@ export function InvestigationDetail({
               accept=".jsonl,.ndjson,application/x-ndjson,application/jsonl,application/json,text/plain"
               onChange={handleFileChange}
               disabled={isProcessing || uploading}
-              className="block w-full flex-1 text-sm text-zinc-700 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-zinc-700 hover:file:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60"
+              className="block w-full flex-1 text-sm text-foreground file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-sm file:font-medium file:text-foreground hover:file:bg-surface-inset disabled:cursor-not-allowed disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={isProcessing || uploading || !selectedFile}
-              className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isProcessing
                 ? "Processing..."
@@ -573,10 +691,10 @@ export function InvestigationDetail({
             </button>
           </div>
           {selectedFile ? (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="break-all">
                 Selected:{" "}
-                <span className="font-medium text-zinc-800">
+                <span className="font-medium text-foreground">
                   {selectedFile.name}
                 </span>{" "}
                 ({formatFileSize(selectedFile.size)})
@@ -585,14 +703,14 @@ export function InvestigationDetail({
                 type="button"
                 onClick={clearSelectedFile}
                 disabled={uploading || isProcessing}
-                className="font-medium text-zinc-500 underline-offset-2 hover:text-zinc-900 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                className="font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Remove
               </button>
             </div>
           ) : null}
           {uploadError ? (
-            <p className="text-sm text-red-600" role="alert">
+            <p className="text-sm text-danger-fg" role="alert">
               {uploadError}
             </p>
           ) : null}
@@ -601,7 +719,7 @@ export function InvestigationDetail({
         {investigation.filename &&
         (investigation.status === "COMPLETED" ||
           investigation.status === "FAILED") ? (
-          <p className="mt-3 text-xs text-zinc-500">
+          <p className="mt-3 text-xs text-muted-foreground">
             Uploading another file replaces the current events only if the new
             upload finishes successfully. Uploading and background processing
             are separate steps: you can watch progress above after the upload

@@ -213,6 +213,41 @@ describe("upload validation and storage", () => {
     await expectUploadDirEmpty();
   });
 
+  test("cleans up a temp file when an upload stream is interrupted partway", async () => {
+    const boundary = "----tracelens-partial-boundary";
+    const prefix = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="partial.jsonl"',
+      "Content-Type: application/json",
+      "",
+      '{"timestamp":"2024-01-15T10:00:00Z","message":"partial"}',
+      "",
+    ].join("\r\n");
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(prefix));
+        controller.error(new Error("simulated connection reset"));
+      },
+    });
+    const request = new Request("http://localhost/api/test/upload", {
+      method: "POST",
+      headers: {
+        "content-type": `multipart/form-data; boundary=${boundary}`,
+      },
+      body,
+      // Required by undici's Request when streaming a body.
+      ...({ duplex: "half" } as Record<string, unknown>),
+    });
+
+    const error = await expectUploadError(
+      storeUpload(request, "11111111-1111-4111-8111-111111111111")
+    );
+
+    expect(error.code).toBe("UPLOAD_INTERRUPTED");
+    expect(error.statusCode).toBe(400);
+    await expectUploadDirEmpty();
+  });
+
   test("rejects non-multipart uploads", async () => {
     const error = await expectUploadError(
       storeUpload(

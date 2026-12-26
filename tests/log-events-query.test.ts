@@ -9,16 +9,18 @@ describe("log events query validation", () => {
 
     expect(parsed.data.page).toBe(1);
     expect(parsed.data.pageSize).toBe(25);
+    expect(parsed.data.sort).toBe("newest");
     expect(parsed.data.level).toEqual([]);
     expect(parsed.data.search).toBeUndefined();
     expect(parsed.data.from).toBeUndefined();
     expect(parsed.data.to).toBeUndefined();
   });
 
-  test("parses filters, normalizes levels, and converts dates", () => {
+  test("parses filters, normalizes levels, sort, and converts dates", () => {
     const parsed = listLogEventsQuerySchema.safeParse({
       page: "2",
       pageSize: "50",
+      sort: "  SEVERITY ",
       level: "error, FATAL,error",
       search: "  payment timeout  ",
       from: "2024-01-15T10:00:00.000Z",
@@ -29,6 +31,7 @@ describe("log events query validation", () => {
 
     expect(parsed.data.page).toBe(2);
     expect(parsed.data.pageSize).toBe(50);
+    expect(parsed.data.sort).toBe("severity");
     expect(parsed.data.level).toEqual(["ERROR", "FATAL"]);
     expect(parsed.data.search).toBe("payment timeout");
     expect(parsed.data.from?.toISOString()).toBe("2024-01-15T10:00:00.000Z");
@@ -59,6 +62,8 @@ describe("log events query validation", () => {
       { pageSize: "0" },
       { pageSize: "101" },
       { level: "VERBOSE" },
+      { sort: "timestamp; drop table" },
+      { sort: "unknown" },
       { search: "x".repeat(201) },
       { from: "not-a-date" },
       { unknown: "value" },

@@ -128,7 +128,10 @@ describe.skipIf(!dbAvailable || !redisAvailable)(
         const job = await queue.getJob(getIngestionJobId(ctx.uploadId));
         expect(job?.id).toBe(getIngestionJobId(ctx.uploadId));
         expect(job?.name).toBe(INGESTION_JOB_NAME);
-        expect(job?.data).toEqual({ uploadId: ctx.uploadId });
+        expect(job?.data).toEqual({
+          uploadId: ctx.uploadId,
+          storageKey: `${ctx.investigationId}-${ctx.uploadId}.jsonl`,
+        });
 
         await job?.remove();
       } finally {
