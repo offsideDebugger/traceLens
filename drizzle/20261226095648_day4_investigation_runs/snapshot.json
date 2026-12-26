@@ -1,0 +1,319 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "886b6f39-de04-4e75-a7bb-929c91575ae6",
+  "prevIds": [
+    "cba0a26b-1fc3-4890-aa1b-1775739733fa"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "investigation_runs",
+        "findings"
+      ],
+      "writes": [
+        "s|col|public.investigation_runs.findings",
+        "n|col|public.investigation_runs.findings",
+        "e|col|public.investigation_runs.findings"
+      ],
+      "reads": [
+        "n|tbl|public.investigation_runs",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "investigation_runs",
+        "supporting_event_ids"
+      ],
+      "writes": [
+        "s|col|public.investigation_runs.supporting_event_ids",
+        "n|col|public.investigation_runs.supporting_event_ids",
+        "e|col|public.investigation_runs.supporting_event_ids"
+      ],
+      "reads": [
+        "n|tbl|public.investigation_runs",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "investigation_runs",
+        "evidence_event_ids"
+      ],
+      "writes": [
+        "s|col|public.investigation_runs.evidence_event_ids",
+        "n|col|public.investigation_runs.evidence_event_ids",
+        "e|col|public.investigation_runs.evidence_event_ids"
+      ],
+      "reads": [
+        "n|tbl|public.investigation_runs",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "investigation_runs",
+        "confidence"
+      ],
+      "writes": [
+        "s|col|public.investigation_runs.confidence",
+        "n|col|public.investigation_runs.confidence",
+        "e|col|public.investigation_runs.confidence"
+      ],
+      "reads": [
+        "n|tbl|public.investigation_runs",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "investigation_runs",
+        "uncertainty"
+      ],
+      "writes": [
+        "s|col|public.investigation_runs.uncertainty",
+        "n|col|public.investigation_runs.uncertainty",
+        "e|col|public.investigation_runs.uncertainty"
+      ],
+      "reads": [
+        "n|tbl|public.investigation_runs",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "investigation_runs",
+        "missing_information"
+      ],
+      "writes": [
+        "s|col|public.investigation_runs.missing_information",
+        "n|col|public.investigation_runs.missing_information",
+        "e|col|public.investigation_runs.missing_information"
+      ],
+      "reads": [
+        "n|tbl|public.investigation_runs",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "investigation_runs",
+        "recommended_next_steps"
+      ],
+      "writes": [
+        "s|col|public.investigation_runs.recommended_next_steps",
+        "n|col|public.investigation_runs.recommended_next_steps",
+        "e|col|public.investigation_runs.recommended_next_steps"
+      ],
+      "reads": [
+        "n|tbl|public.investigation_runs",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "investigation_runs",
+        "error_message"
+      ],
+      "writes": [
+        "s|col|public.investigation_runs.error_message",
+        "n|col|public.investigation_runs.error_message",
+        "e|col|public.investigation_runs.error_message"
+      ],
+      "reads": [
+        "n|tbl|public.investigation_runs",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "investigation_runs",
+        "finished_at"
+      ],
+      "writes": [
+        "s|col|public.investigation_runs.finished_at",
+        "n|col|public.investigation_runs.finished_at",
+        "e|col|public.investigation_runs.finished_at"
+      ],
+      "reads": [
+        "n|tbl|public.investigation_runs",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "investigation_runs",
+        "name": "findings",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "investigation_runs",
+        "name": "supporting_event_ids",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "investigation_runs",
+        "name": "evidence_event_ids",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "investigation_runs",
+        "name": "confidence",
+        "type": "varchar(16)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "investigation_runs",
+        "name": "uncertainty",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "investigation_runs",
+        "name": "missing_information",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "investigation_runs",
+        "name": "recommended_next_steps",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "investigation_runs",
+        "name": "error_message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "investigation_runs",
+        "name": "finished_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

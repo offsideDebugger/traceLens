@@ -1,0 +1,72 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e415601f-fd25-4b3b-8a21-ecabdf70c2ba",
+  "prevIds": [
+    "886b6f39-de04-4e75-a7bb-929c91575ae6"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "log_events",
+        "log_events_upload_level_timestamp_idx"
+      ],
+      "writes": [
+        "s|idx|public.log_events_upload_level_timestamp_idx",
+        "n|idx|public.log_events_upload_level_timestamp_idx",
+        "e|idx|public.log_events_upload_level_timestamp_idx",
+        "n|rel|public.log_events_upload_level_timestamp_idx"
+      ],
+      "reads": [
+        "n|tbl|public.log_events",
+        "n|sch|public",
+        "n|col|public.log_events.upload_id",
+        "n|col|public.log_events.level",
+        "n|col|public.log_events.timestamp"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "log_events",
+        "name": "log_events_upload_level_timestamp_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "upload_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "level",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "timestamp",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

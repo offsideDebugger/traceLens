@@ -60,6 +60,17 @@ Current MVP scope:
 - Deterministic log analysis (Day 3): error fingerprinting/grouping, time
   distribution buckets, basic spike detection, and an incident timeline exposed
   via `/api/investigations/:id/analysis` and the detail UI. No LLM required.
+- AI-assisted investigation (Day 4): bounded evidence selection from the active
+  upload, dedicated investigation prompt, Zod-validated structured output,
+  event-ID verification, persisted `investigation_runs`, and a question/results
+  UI exposed via `POST /api/investigations/:id/runs`. Uses Groq's
+  OpenAI-compatible API by default (server-only environment variables, legacy
+  OpenAI fallback); deterministic analysis remains independent.
+- End-to-end workflow (Day 5): dashboard status/count/error summaries with
+  auto-refresh while processing, validated upload selection with dynamic size
+  limits and queued/processing feedback, active-upload log explorer with
+  paginated filters/search/time ranges (`GET /api/investigations/:id/events`),
+  and integrated analysis + AI investigation states.
 
 Out of scope for the MVP (see "What NOT to introduce"): authentication, RBAC,
 microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
@@ -81,13 +92,19 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
 - `app/api/investigations/...` — JSON route handlers. All workspace-scoped
   routes resolve the workspace from the `trace_lens_workspace` HTTP-only cookie;
   workspace IDs are never read from request bodies or query params.
-- `components/` — client UI (`investigation-detail.tsx`, `status-badge.tsx`).
+- `components/` — client UI (`investigation-detail.tsx`,
+  `investigation-analysis.tsx`, `log-explorer.tsx`,
+  `investigation-investigator.tsx`, `status-badge.tsx`).
 - `db/` — Drizzle schema (`schema.ts`), shared client (`dbClient.ts`), and data
-  access (`investigations.ts`, `uploads.ts`). Keep SQL/data access here.
+  access (`investigations.ts`, `uploads.ts`, `analysis.ts`, `evidence.ts`,
+  `log-events.ts`, `runs.ts`). Keep SQL/data access here.
 - `lib/` — business logic: `log-parser.ts`, `error-fingerprint.ts`,
-  `log-analysis.ts`, `storage.ts`, `queue.ts`, `ingestion.ts`,
-  `ingestion-reconcile.ts`, `validation.ts`, `workspace.ts`,
-  `investigation-dto.ts`, `api.ts`, `client-errors.ts`, `utils.ts`.
+  `log-analysis.ts`, `log-events.ts`, `evidence-selection.ts`,
+  `investigation-prompt.ts`, `investigation-response.ts`, `llm-client.ts`,
+  `investigation-ai.ts`, `investigation-run-dto.ts`, `storage.ts`,
+  `queue.ts`, `ingestion.ts`, `ingestion-reconcile.ts`, `validation.ts`,
+  `workspace.ts`, `investigation-dto.ts`, `api.ts`, `client-errors.ts`,
+  `utils.ts`.
 - `worker/ingestion-worker.ts` — separate Bun process (`bun run worker`) that
   consumes the `log-ingestion` queue and runs periodic reconciliation.
 - `tests/` — Bun tests for parser, storage, ingestion, reconciliation, upload
@@ -96,10 +113,16 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
 
 ## Database and worker architecture
 
-- Tables: `workspaces`, `investigations`, `investigation_uploads`, `log_events`;
-  `error_groups` and `investigation_runs` exist in schema but are currently
-  unused (`log_events.fingerprint` is populated for `ERROR`/`FATAL` events and
-  analysis aggregates active-upload events on demand in `db/analysis.ts`).
+- Tables: `workspaces`, `investigations`, `investigation_uploads`, `log_events`,
+  `investigation_runs`; `error_groups` exists in schema but is currently unused
+  (`log_events.fingerprint` is populated for `ERROR`/`FATAL` events and analysis
+  aggregates active-upload events on demand in `db/analysis.ts`).
+- `investigation_runs` persists AI investigation questions and status
+  (`PENDING`/`PROCESSING`/`COMPLETED`/`FAILED`), summary/hypotheses, structured
+  findings, verified supporting and selected evidence IDs, confidence,
+  uncertainty, missing information/next steps, error message, and finished time.
+  Runs cascade-delete with their investigation; AI results are never treated as
+  source-of-truth and failure paths persist `FAILED` rows.
 - Relationships: workspace 1→N investigations; investigation 1→N uploads
   (cascade); upload 1→N `log_events` (cascade). Events belong to an upload
   generation, not directly to an investigation.
@@ -159,10 +182,25 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
   partial unique indexes intact.
 - Uploads are streamed to disk; original filenames are metadata only and must
   never be used as paths. Enforce extension/MIME/size limits in `lib/storage.ts`.
+  The API server and worker are separate processes and MUST resolve `UPLOAD_DIR`
+  to the same shared filesystem location; if containerized, mount the same named
+  volume at the same absolute path in both services and set the same
+  `UPLOAD_DIR`.
+- Log explorer reads only the active upload snapshot, is workspace-scoped and
+  paginated (default 25, max 100 per page), and must never return staged events
+  from an in-progress/replacement upload or fetch the whole dataset into the
+  browser.
 - Parser must never substitute the current time for missing/invalid timestamps;
   unknown fields are preserved in `log_events.metadata`.
 - Worker must be idempotent per upload generation on retries and clean temp
   files only after terminal DB state is persisted.
+- AI investigation constraints: never send the whole dataset to the model; keep
+  evidence count/context bounded and active-upload/workspace-scoped; validate
+  model output with Zod; verify/remove every referenced event ID that is not in
+  the selected evidence; distinguish correlation from causation; keep provider
+  credentials server-only (Groq defaults: `GROQ_API_KEY`/`GROQ_BASE_URL`/
+  `GROQ_MODEL`, generic `LLM_*` overrides, `LLM_TIMEOUT_MS`, legacy `OPENAI_*`
+  fallbacks). Do not let AI failures affect deterministic analysis.
 - Do not introduce:
   - microservices or a service split beyond the existing worker process
   - Kubernetes or complex orchestration
@@ -178,4 +216,5 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
 
 - `docs/PROJECT_STATE.md` — current state, schema, APIs, utilities, known issues.
 - `docs/IMPLEMENTATION_LOG.md` — milestones, decisions, migrations, tests.
+- `docs/DAY_3_HANDOFF.md`, `docs/DAY_4_HANDOFF.md`, `docs/DAY_5_HANDOFF.md` — milestone handoffs.
 - `README.md` — setup and API overview.

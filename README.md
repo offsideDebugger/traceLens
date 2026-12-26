@@ -9,7 +9,8 @@ ingestion through to completion.
 - **Next.js 16** (App Router, React 19, TypeScript, Tailwind CSS)
 - **PostgreSQL** with **Drizzle ORM**
 - **Redis + BullMQ** for background log ingestion
-- **Zod** for request and log-line validation
+- **Zod** for request, log-line, and AI response validation
+- **Groq** (OpenAI-compatible API) via native `fetch` for optional AI-assisted investigation
 - **Bun** as package manager and test runner
 
 ## Getting started
@@ -42,6 +43,17 @@ cp .env.example .env
 | `UPLOAD_DIR`             | No       | `.uploads`                                           | Directory for temporary uploaded files         |
 | `INGESTION_CONCURRENCY`  | No       | `2`                                                  | Number of jobs the worker processes at once    |
 | `INGESTION_BATCH_SIZE`   | No       | `500`                                                | Events inserted per database batch             |
+| `GROQ_API_KEY`           | No       | –                                                    | Server-only Groq API key (required for AI questions; get one at console.groq.com/keys) |
+| `GROQ_BASE_URL`          | No       | `https://api.groq.com/openai/v1`                     | Groq OpenAI-compatible base URL                |
+| `GROQ_MODEL`             | No       | `openai/gpt-oss-120b`                                | Groq model ID                                  |
+| `LLM_API_KEY`            | No       | –                                                    | Generic override for the provider key (takes precedence over `GROQ_API_KEY`) |
+| `LLM_BASE_URL`           | No       | `https://api.groq.com/openai/v1`                     | Generic override for the chat-completions base URL |
+| `LLM_MODEL`              | No       | `openai/gpt-oss-120b`                                | Generic override for the model name            |
+| `LLM_TIMEOUT_MS`         | No       | `30000`                                              | AI request timeout in milliseconds (minimum 1000) |
+
+AI-assisted investigation is optional; deterministic Day 3 analysis works without
+any AI configuration. Legacy `OPENAI_API_KEY`/`OPENAI_BASE_URL`/`OPENAI_MODEL`
+variables are still honoured as a fallback when no Groq/LLM variables are set.
 
 ### 3. Start infrastructure and apply migrations
 
@@ -67,6 +79,22 @@ bun run worker
 
 Open [http://localhost:3000](http://localhost:3000), create an investigation,
 upload a `.jsonl` / `.ndjson` file, and watch the status update automatically.
+
+### Shared upload directory (API server + worker)
+
+The Next.js server writes uploaded files to `UPLOAD_DIR` and the BullMQ worker
+reads them from the same location. Both processes must resolve `UPLOAD_DIR` to
+the same underlying filesystem path:
+
+- Locally, run both commands from the repository root so the default `.uploads`
+  directory is identical, or set the same absolute `UPLOAD_DIR` for both.
+- If you run the API server and worker in separate containers, mount the **same
+  named volume** at the **same absolute container path** in both services and
+  set `UPLOAD_DIR` to that path. Identical relative directory names inside
+  separate containers are not shared storage.
+- The worker logs its resolved upload directory on startup so you can compare it
+  with the server configuration. If the worker cannot see files written by the
+  API, uploads will fail with a missing-file ingestion error.
 
 ## JSONL log format
 
@@ -111,6 +139,9 @@ workspace ID is never read from request bodies or query parameters.
 | `DELETE`| `/api/investigations/:id`            | Delete an investigation and its events                  |
 | `GET`  | `/api/investigations/:id/status`      | Ingestion status, counts, filename and failure message  |
 | `POST` | `/api/investigations/:id/upload`      | Upload a JSONL file (`multipart/form-data`, field `file`) |
+| `GET`  | `/api/investigations/:id/analysis`    | Deterministic error groups, time distribution, spikes, timeline |
+| `GET`  | `/api/investigations/:id/events`      | Paginated/filtered events from the active upload (`page`, `pageSize`, `level`, `search`, `from`, `to`) |
+| `POST` | `/api/investigations/:id/runs`        | Ask an AI investigation question (`{ "question": "..." }`) and persist the validated run |
 
 Uploads are streamed to temp storage under `UPLOAD_DIR` and enqueued on the
 `log-ingestion` BullMQ queue. Each upload is persisted as an upload generation,
@@ -122,6 +153,50 @@ processing; if it fails, the previously completed events remain active. Only
 one upload may be in progress per investigation (a second upload returns `409`).
 The status/detail responses include the active snapshot plus a `latestUpload`
 summary so failed replacement attempts remain visible.
+
+## Log explorer
+
+Completed investigations include a log explorer backed by
+`GET /api/investigations/:id/events`. It reads only the active upload snapshot,
+uses database-side pagination (default 25, maximum 100 events per page), and
+supports:
+
+- `level`: one level or comma-separated levels (`TRACE`, `DEBUG`, `INFO`, `WARN`,
+  `ERROR`, `FATAL`).
+- `search`: case-insensitive substring search over messages and service names
+  (maximum 200 characters).
+- `from` / `to`: inclusive ISO-8601 event-time bounds.
+- `page` / `pageSize`: offset pagination, newest events first.
+
+Responses include `items`, `total`, `totalPages`, `hasNextPage`, and
+`hasPreviousPage`, so the browser never downloads the entire dataset. Event
+rows show timestamp, severity, service, message, event ID, and expandable
+metadata. The `(upload_id, level, timestamp)` index supports filtered, ordered
+pages; substring search scans only the active upload and is bounded by the MVP
+upload size cap.
+
+## AI-assisted investigation
+
+When the active upload has completed, the detail page accepts natural-language
+questions. The server selects a bounded evidence set (maximum 24 events and an
+18,000-character evidence budget) from the active upload, prioritizing relevant
+error groups, spike windows, question keywords, and then severity/recent
+fallback. The full log file is never sent to the model.
+
+The default provider is **Groq**'s OpenAI-compatible API. Set `GROQ_API_KEY` in
+`.env` (optionally `GROQ_MODEL`, default `openai/gpt-oss-120b`, or
+`GROQ_BASE_URL`, default `https://api.groq.com/openai/v1`). Generic `LLM_*`
+overrides take precedence. Requests use `response_format: { type: "json_object" }`
+and are sent only from the server; the API key is never exposed to the browser.
+
+The model receives a dedicated investigation prompt and must return JSON that is
+validated with Zod. Every referenced event ID is checked against the selected
+evidence; unknown or cross-investigation IDs are removed and unsupported answers
+are downgraded to low confidence with an explicit uncertainty note. Runs and
+their structured results/failure reasons are stored in `investigation_runs`.
+Failures such as missing configuration, provider errors, timeouts, invalid
+model output, or empty evidence are persisted as `FAILED` runs and return safe
+API errors. No AI credentials are sent to the client.
 
 ## Scripts
 
@@ -144,6 +219,6 @@ summary so failed replacement attempts remain visible.
 - `app/` – pages and route handlers
 - `components/` – client UI components
 - `db/` – Drizzle schema, connection, and data access
-- `lib/` – parser, storage, queue, ingestion logic, validation, workspace
+- `lib/` – parser, deterministic analysis, log-event DTOs, evidence selection, AI prompt/validation/provider, storage, queue, ingestion logic, validation, workspace
 - `worker/` – BullMQ worker process
-- `tests/` – parser, upload, ingestion, upload-generation, and workspace isolation tests
+- `tests/` – parser, upload, ingestion, upload-generation, analysis, evidence, AI-validation/provider, and workspace isolation tests

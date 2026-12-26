@@ -17,7 +17,7 @@ export default function HomePage() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
-  const loadInvestigations = useCallback(async () => {
+  const loadInvestigations = useCallback(async (silent = false) => {
     try {
       const response = await fetch("/api/investigations", {
         cache: "no-store",
@@ -25,6 +25,9 @@ export default function HomePage() {
       const payload = await response.json().catch(() => null);
 
       if (!response.ok) {
+        if (silent) {
+          return;
+        }
         setLoadError(
           getApiErrorMessage(payload, "Could not load investigations.")
         );
@@ -36,17 +39,40 @@ export default function HomePage() {
       setLoadError(null);
       setInvestigations(data.investigations ?? []);
     } catch {
+      if (silent) {
+        return;
+      }
       setLoadError("Could not load investigations. Check your connection.");
       setInvestigations([]);
     }
   }, []);
 
   useEffect(() => {
-    void Promise.resolve().then(loadInvestigations);
+    void Promise.resolve().then(() => loadInvestigations());
   }, [loadInvestigations]);
+
+  const hasProcessing =
+    investigations?.some(
+      (investigation) => investigation.status === "PROCESSING"
+    ) ?? false;
+
+  useEffect(() => {
+    if (!hasProcessing) {
+      return;
+    }
+    const interval = window.setInterval(() => {
+      void loadInvestigations(true);
+    }, 3000);
+    return () => window.clearInterval(interval);
+  }, [hasProcessing, loadInvestigations]);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (creating) {
+      return;
+    }
+
     const trimmedName = name.trim();
 
     if (!trimmedName) {
@@ -179,27 +205,45 @@ export default function HomePage() {
               <li key={investigation.id}>
                 <Link
                   href={`/investigations/${investigation.id}`}
-                  className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-xs transition-colors hover:border-zinc-300 hover:bg-zinc-50 sm:flex-row sm:items-center sm:justify-between"
+                  className="block rounded-xl border border-zinc-200 bg-white p-4 shadow-xs transition-colors hover:border-zinc-300 hover:bg-zinc-50"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-zinc-900">
-                      {investigation.name}
-                    </p>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      Created{" "}
-                      {new Date(investigation.createdAt).toLocaleString()}
-                      {investigation.filename
-                        ? ` · ${investigation.filename}`
-                        : " · No file uploaded"}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3">
-                    {investigation.totalEvents > 0 ? (
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-zinc-900">
+                        {investigation.name}
+                      </p>
+                      <p className="mt-1 text-xs text-zinc-500">
+                        Created{" "}
+                        {new Date(investigation.createdAt).toLocaleString()}
+                        {investigation.filename
+                          ? ` · ${investigation.filename}`
+                          : " · No file uploaded"}
+                      </p>
+                      {investigation.status === "FAILED" ? (
+                        <p className="mt-1 break-words text-xs text-red-600">
+                          Processing failed:{" "}
+                          {investigation.errorMessage ??
+                            "the upload could not be processed."}
+                        </p>
+                      ) : null}
+                      {investigation.status === "COMPLETED" &&
+                      investigation.latestUpload?.status === "FAILED" ? (
+                        <p className="mt-1 break-words text-xs text-amber-700">
+                          Latest replacement upload failed
+                          {investigation.latestUpload.errorMessage
+                            ? `: ${investigation.latestUpload.errorMessage}`
+                            : "."}{" "}
+                          Previous events remain available.
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3">
                       <span className="text-xs text-zinc-500">
-                        {investigation.totalEvents.toLocaleString()} events
+                        {investigation.totalEvents.toLocaleString()}{" "}
+                        {investigation.totalEvents === 1 ? "event" : "events"}
                       </span>
-                    ) : null}
-                    <StatusBadge status={investigation.status} />
+                      <StatusBadge status={investigation.status} />
+                    </div>
                   </div>
                 </Link>
               </li>

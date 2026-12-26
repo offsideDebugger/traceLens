@@ -165,6 +165,11 @@ export const logEvents = pgTable(
       table.uploadId,
       table.timestamp
     ),
+    index("log_events_upload_level_timestamp_idx").on(
+      table.uploadId,
+      table.level,
+      table.timestamp
+    ),
   ]
 );
 
@@ -228,11 +233,48 @@ export const investigationRuns = pgTable(
       .$type<{
         title: string;
         description: string;
-        confidence?: number;
+        confidence?: number | "low" | "medium" | "high";
         evidence?: string[];
       }[]>()
       .default([])
       .notNull(),
+
+    findings: jsonb("findings")
+      .$type<{ statement: string; supportingEventIds: string[] }[]>()
+      .default([])
+      .notNull(),
+
+    // Evidence IDs actually cited by the validated model response.
+    supportingEventIds: jsonb("supporting_event_ids")
+      .$type<string[]>()
+      .default([])
+      .notNull(),
+
+    // Bounded evidence set selected for the run (used for reproducibility).
+    evidenceEventIds: jsonb("evidence_event_ids")
+      .$type<string[]>()
+      .default([])
+      .notNull(),
+
+    confidence: varchar("confidence", { length: 16 }),
+
+    uncertainty: text("uncertainty"),
+
+    missingInformation: jsonb("missing_information")
+      .$type<string[]>()
+      .default([])
+      .notNull(),
+
+    recommendedNextSteps: jsonb("recommended_next_steps")
+      .$type<string[]>()
+      .default([])
+      .notNull(),
+
+    errorMessage: text("error_message"),
+
+    finishedAt: timestamp("finished_at", {
+      withTimezone: true,
+    }),
 
     createdAt: timestamp("created_at", {
       withTimezone: true,

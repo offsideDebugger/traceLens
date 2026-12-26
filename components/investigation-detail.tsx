@@ -11,6 +11,8 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { InvestigationAnalysis } from "@/components/investigation-analysis";
+import { InvestigationInvestigator } from "@/components/investigation-investigator";
+import { LogExplorer } from "@/components/log-explorer";
 import { StatusBadge } from "@/components/status-badge";
 import { getApiErrorMessage } from "@/lib/client-errors";
 import type {
@@ -19,6 +21,37 @@ import type {
 } from "@/lib/investigation-dto";
 
 const POLL_INTERVAL_MS = 1500;
+const FALLBACK_MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const ALLOWED_UPLOAD_EXTENSIONS = [".jsonl", ".ndjson"];
+
+function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    const megabytes = bytes / (1024 * 1024);
+    return `${Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)} MB`;
+  }
+  if (bytes >= 1024) {
+    const kilobytes = bytes / 1024;
+    return `${Number.isInteger(kilobytes) ? kilobytes : kilobytes.toFixed(1)} KB`;
+  }
+  return `${bytes} B`;
+}
+
+function validateSelectedFile(file: File, maxBytes: number): string | null {
+  const lowerName = file.name.toLowerCase();
+  const hasAllowedExtension = ALLOWED_UPLOAD_EXTENSIONS.some((extension) =>
+    lowerName.endsWith(extension)
+  );
+  if (!hasAllowedExtension) {
+    return "Only JSONL files (.jsonl or .ndjson) are accepted.";
+  }
+  if (file.size === 0) {
+    return "The selected file is empty.";
+  }
+  if (file.size > maxBytes) {
+    return `File is too large (${formatFileSize(file.size)}). Maximum size is ${formatFileSize(maxBytes)}.`;
+  }
+  return null;
+}
 
 export function InvestigationDetail({
   investigationId,
@@ -37,6 +70,7 @@ export function InvestigationDetail({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadInvestigation = useCallback(async () => {
@@ -117,10 +151,14 @@ export function InvestigationDetail({
                 filename: status.filename,
                 malformedLines: status.malformedLines,
                 errorMessage: status.errorMessage,
+                maxUploadBytes: status.maxUploadBytes,
                 latestUpload: status.latestUpload,
               }
             : previous
         );
+        if (status.status !== "PROCESSING") {
+          setUploadNotice(null);
+        }
       } catch {
         // Transient polling failures are retried on the next tick.
       }
@@ -137,21 +175,62 @@ export function InvestigationDetail({
     };
   }, [currentStatus, investigationId]);
 
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    setSelectedFile(event.target.files?.[0] ?? null);
+  function clearSelectedFile() {
+    setSelectedFile(null);
     setUploadError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    setUploadError(null);
+    setUploadNotice(null);
+
+    if (!file) {
+      setSelectedFile(null);
+      return;
+    }
+
+    const validationError = validateSelectedFile(
+      file,
+      investigation?.maxUploadBytes ?? FALLBACK_MAX_UPLOAD_BYTES
+    );
+    if (validationError) {
+      setSelectedFile(null);
+      setUploadError(validationError);
+      event.target.value = "";
+      return;
+    }
+
+    setSelectedFile(file);
   }
 
   async function handleUpload(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (uploading || investigation?.status === "PROCESSING") {
+      return;
+    }
 
     if (!selectedFile) {
       setUploadError("Choose a .jsonl or .ndjson file to upload.");
       return;
     }
 
+    const validationError = validateSelectedFile(
+      selectedFile,
+      investigation?.maxUploadBytes ?? FALLBACK_MAX_UPLOAD_BYTES
+    );
+    if (validationError) {
+      setUploadError(validationError);
+      return;
+    }
+
     setUploading(true);
     setUploadError(null);
+    setUploadNotice(null);
 
     try {
       const formData = new FormData();
@@ -171,6 +250,9 @@ export function InvestigationDetail({
         setUploadError(
           getApiErrorMessage(payload, "Upload failed. Please try again.")
         );
+        if (response.status === 409) {
+          void loadInvestigation();
+        }
         return;
       }
 
@@ -183,6 +265,9 @@ export function InvestigationDetail({
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
+      setUploadNotice(
+        "Upload accepted. Background processing has started; this page will update automatically."
+      );
     } catch {
       setUploadError("Upload failed. Check your connection and try again.");
     } finally {
@@ -260,6 +345,14 @@ export function InvestigationDetail({
   if (loadError || !investigation) {
     return (
       <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-12">
+        <div className="mb-6">
+          <Link
+            href="/"
+            className="text-sm font-medium text-zinc-500 hover:text-zinc-900"
+          >
+            ← All investigations
+          </Link>
+        </div>
         <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
           <p>{loadError ?? "Could not load this investigation."}</p>
           <button
@@ -368,11 +461,21 @@ export function InvestigationDetail({
 
         {investigation.status === "PROCESSING" ? (
           <div>
-            <p className="font-medium">Processing uploaded log file...</p>
+            <p className="font-medium">
+              {investigation.latestUpload?.status === "PENDING"
+                ? "Upload queued for processing..."
+                : "Processing uploaded log file..."}
+            </p>
             <p className="mt-1 text-xs opacity-80">
+              {investigation.latestUpload?.filename
+                ? `${investigation.latestUpload.filename}: `
+                : ""}
               The worker is parsing and storing events. This page checks for
               updates automatically.
             </p>
+            {uploadNotice ? (
+              <p className="mt-2 text-xs font-medium">{uploadNotice}</p>
+            ) : null}
           </div>
         ) : null}
 
@@ -398,6 +501,9 @@ export function InvestigationDetail({
               {investigation.errorMessage ??
                 "An unknown error occurred while processing the file."}
             </p>
+            <p className="mt-1 text-xs opacity-80">
+              Fix the file and upload it again to retry processing.
+            </p>
           </div>
         ) : null}
       </section>
@@ -421,13 +527,27 @@ export function InvestigationDetail({
         />
       ) : null}
 
+      {investigation.status === "COMPLETED" ? (
+        <LogExplorer
+          investigationId={investigationId}
+          refreshKey={`${investigation.latestUpload?.status ?? ""}:${investigation.latestUpload?.id ?? ""}:${investigation.totalEvents}`}
+        />
+      ) : null}
+
+      {investigation.status === "COMPLETED" ? (
+        <InvestigationInvestigator
+          key={`${investigation.latestUpload?.status ?? ""}:${investigation.latestUpload?.id ?? ""}:${investigation.totalEvents}`}
+          investigationId={investigationId}
+        />
+      ) : null}
+
       <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
         <h2 className="text-sm font-semibold text-zinc-900">
           Upload log file
         </h2>
         <p className="mt-1 text-xs text-zinc-500">
           Accepted formats: JSONL (.jsonl or .ndjson). One JSON log event per
-          line. Maximum size: 10 MB.
+          line. Maximum size: {formatFileSize(investigation.maxUploadBytes)}.
         </p>
 
         <form onSubmit={handleUpload} className="mt-4 space-y-3">
@@ -452,6 +572,25 @@ export function InvestigationDetail({
                   : "Upload & process"}
             </button>
           </div>
+          {selectedFile ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+              <span className="break-all">
+                Selected:{" "}
+                <span className="font-medium text-zinc-800">
+                  {selectedFile.name}
+                </span>{" "}
+                ({formatFileSize(selectedFile.size)})
+              </span>
+              <button
+                type="button"
+                onClick={clearSelectedFile}
+                disabled={uploading || isProcessing}
+                className="font-medium text-zinc-500 underline-offset-2 hover:text-zinc-900 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Remove
+              </button>
+            </div>
+          ) : null}
           {uploadError ? (
             <p className="text-sm text-red-600" role="alert">
               {uploadError}
@@ -464,7 +603,9 @@ export function InvestigationDetail({
           investigation.status === "FAILED") ? (
           <p className="mt-3 text-xs text-zinc-500">
             Uploading another file replaces the current events only if the new
-            upload finishes successfully.
+            upload finishes successfully. Uploading and background processing
+            are separate steps: you can watch progress above after the upload
+            is accepted.
           </p>
         ) : null}
       </section>

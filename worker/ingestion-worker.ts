@@ -20,7 +20,11 @@ import {
   INGESTION_QUEUE_NAME,
   type IngestionJobData,
 } from "@/lib/queue";
-import { deleteUploadedFile, resolveUploadPath } from "@/lib/storage";
+import {
+  deleteUploadedFile,
+  getUploadDir,
+  resolveUploadPath,
+} from "@/lib/storage";
 
 const RECONCILE_INTERVAL_MS = 60_000;
 
@@ -179,5 +183,5 @@ process.on("SIGTERM", () => {
 });
 
 console.log(
-  `[worker] Ingestion worker started (queue=${INGESTION_QUEUE_NAME}, concurrency=${concurrency})`
+  `[worker] Ingestion worker started (queue=${INGESTION_QUEUE_NAME}, concurrency=${concurrency}, uploadDir=${getUploadDir()})`
 );

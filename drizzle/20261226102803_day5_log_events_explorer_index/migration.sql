@@ -1,0 +1,1 @@
+CREATE INDEX "log_events_upload_level_timestamp_idx" ON "log_events" ("upload_id","level","timestamp");

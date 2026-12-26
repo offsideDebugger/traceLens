@@ -1,5 +1,6 @@
 import type { InvestigationView } from "@/db/investigations";
 import type { InvestigationUploadRow } from "@/db/uploads";
+import { getMaxUploadBytes } from "@/lib/storage";
 
 export type InvestigationDisplayStatus =
   | "PENDING"
@@ -22,6 +23,7 @@ export interface InvestigationDto {
   totalEvents: number;
   malformedLines: number;
   errorMessage: string | null;
+  maxUploadBytes: number;
   latestUpload: UploadAttemptDto | null;
   createdAt: string;
 }
@@ -33,6 +35,7 @@ export interface InvestigationStatusDto {
   filename: string | null;
   malformedLines: number;
   errorMessage: string | null;
+  maxUploadBytes: number;
   latestUpload: UploadAttemptDto | null;
 }
 
@@ -99,6 +102,7 @@ export function toInvestigationDto(view: InvestigationView): InvestigationDto {
     id: investigation.id,
     name: investigation.name,
     ...getSummary(view),
+    maxUploadBytes: getMaxUploadBytes(),
     createdAt: investigation.createdAt.toISOString(),
   };
 }
@@ -109,5 +113,6 @@ export function toInvestigationStatusDto(
   return {
     id: view.investigation.id,
     ...getSummary(view),
+    maxUploadBytes: getMaxUploadBytes(),
   };
 }
