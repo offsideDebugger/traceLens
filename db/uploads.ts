@@ -5,6 +5,10 @@ import {
   investigations,
   logEvents,
 } from "@/db/schema";
+import {
+  computeLogFingerprint,
+  isErrorLogLevel,
+} from "@/lib/error-fingerprint";
 import type { ParsedLogEvent } from "@/lib/log-parser";
 
 export type InvestigationUploadRow = typeof investigationUploads.$inferSelect;
@@ -200,6 +204,9 @@ export async function insertUploadLogEvents(
     service: event.service,
     message: event.message,
     metadata: event.metadata,
+    fingerprint: isErrorLogLevel(event.level)
+      ? computeLogFingerprint(event)
+      : null,
   }));
 
   await db.insert(logEvents).values(rows);

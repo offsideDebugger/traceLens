@@ -10,6 +10,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { InvestigationAnalysis } from "@/components/investigation-analysis";
 import { StatusBadge } from "@/components/status-badge";
 import { getApiErrorMessage } from "@/lib/client-errors";
 import type {
@@ -411,6 +412,13 @@ export function InvestigationDetail({
             The previously processed events are still available.
           </p>
         </section>
+      ) : null}
+
+      {investigation.status === "COMPLETED" ? (
+        <InvestigationAnalysis
+          investigationId={investigationId}
+          refreshKey={`${investigation.latestUpload?.status ?? ""}:${investigation.latestUpload?.id ?? ""}:${investigation.totalEvents}`}
+        />
       ) : null}
 
       <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
