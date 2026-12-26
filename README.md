@@ -1,7 +1,7 @@
 # TraceLens
 
-AI-assisted log investigation platform. Users create investigations inside an
-anonymous browser workspace, upload JSONL log files, and follow asynchronous
+AI-assisted log investigation platform. Users create an account, work in a
+personal workspace, upload JSONL log files, and follow asynchronous
 ingestion through to completion.
 
 ## Stack
@@ -9,9 +9,38 @@ ingestion through to completion.
 - **Next.js 16** (App Router, React 19, TypeScript, Tailwind CSS)
 - **PostgreSQL** with **Drizzle ORM**
 - **Redis + BullMQ** for background log ingestion
+- **Argon2id** password hashing with opaque PostgreSQL-backed sessions
 - **Zod** for request, log-line, and AI response validation
 - **Groq** (OpenAI-compatible API) via native `fetch` for optional AI-assisted investigation
 - **Bun** as package manager and test runner
+
+## What TraceLens does
+
+- Email/password accounts with Argon2id password hashing and opaque,
+  PostgreSQL-backed sessions; each account has a personal workspace.
+- Streaming `.jsonl` / `.ndjson` uploads and asynchronous ingestion by a
+  separate BullMQ worker.
+- Upload generations: a replacement is staged separately and only becomes the
+  active snapshot after successful ingestion; failed replacements preserve the
+  prior active data.
+- Deterministic error grouping, time distribution, spike detection, incident
+  timeline, and an active-upload paginated log explorer.
+- Optional bounded-evidence AI investigation through a server-configured
+  OpenAI-compatible provider (Groq by default).
+- Light/dark/system theme support.
+
+## Architecture
+
+The Next.js API and the BullMQ worker are separate processes. PostgreSQL stores
+accounts, sessions, investigations, upload generations, events, and AI runs;
+Redis backs BullMQ and rate limits. In the supplied Docker Compose deployment,
+API and worker share the same named `uploads_data` volume at `/app/.uploads`;
+PostgreSQL and Redis use their own named volumes. Host-published ports bind to
+loopback for access through a same-VM reverse proxy.
+
+**Deployment storage assumes the API and worker run on the same VM/Docker
+host.** The project does not include S3/R2/NFS or multi-host shared-storage
+support. See [Known limitations](docs/KNOWN_LIMITATIONS.md).
 
 ## Getting started
 
@@ -38,6 +67,10 @@ cp .env.example .env
 | ------------------------ | -------- | ---------------------------------------------------- | ---------------------------------------------- |
 | `DATABASE_URL`           | Yes      | –                                                    | PostgreSQL connection string                   |
 | `REDIS_URL`              | Yes      | `redis://localhost:6379`                             | Redis connection string for BullMQ             |
+| `APP_ORIGIN`             | Yes in production | –                                        | Canonical HTTPS origin used for CSRF checks    |
+| `POSTGRES_USER`          | Compose only | `postgres`                                            | PostgreSQL container account                   |
+| `POSTGRES_PASSWORD`      | Compose only | `postgres` (local development only)                   | PostgreSQL container password; use a strong production value |
+| `POSTGRES_DB`            | Compose only | `project_db`                                          | PostgreSQL database created by the container   |
 | `DATABASE_SSL`           | No       | disabled                                             | `true`/`require` or `false`/`disable`          |
 | `MAX_UPLOAD_BYTES`       | No       | `10485760` (10 MB)                                   | Maximum accepted upload size                   |
 | `UPLOAD_DIR`             | No       | `.uploads`                                           | Directory for temporary uploaded files         |
@@ -54,6 +87,8 @@ cp .env.example .env
 | `RATE_LIMIT_UPLOAD_WINDOW_MS` | No  | `60000`                                              | Upload rate-limit window in milliseconds |
 | `RATE_LIMIT_AI_MAX`      | No       | `5`                                                  | AI run requests allowed per workspace per window |
 | `RATE_LIMIT_AI_WINDOW_MS`| No       | `60000`                                              | AI run rate-limit window in milliseconds |
+| `RATE_LIMIT_LOGIN_MAX`   | No       | `10`                                                 | Login/registration attempts per email hash per window |
+| `RATE_LIMIT_LOGIN_WINDOW_MS` | No   | `900000`                                             | Login/registration rate-limit window in milliseconds |
 
 AI-assisted investigation is optional; deterministic Day 3 analysis works without
 any AI configuration. Legacy `OPENAI_API_KEY`/`OPENAI_BASE_URL`/`OPENAI_MODEL`
@@ -81,8 +116,15 @@ bun run dev
 bun run worker
 ```
 
-Open [http://localhost:3000](http://localhost:3000), create an investigation,
-upload a `.jsonl` / `.ndjson` file, and watch the status update automatically.
+Open [http://localhost:3000/login](http://localhost:3000/login) to register or
+sign in, then create an investigation, upload a `.jsonl` / `.ndjson` file, and
+watch the status update automatically.
+
+Passwords are Argon2id-hashed. A random opaque session token is stored as a
+SHA-256 hash in PostgreSQL and sent in a 7-day HttpOnly, SameSite=Lax cookie;
+production cookies are Secure. Production startup requires `DATABASE_URL`,
+`REDIS_URL`, a canonical HTTPS `APP_ORIGIN`, and an absolute `UPLOAD_DIR`.
+Local Compose allows HTTP only for localhost.
 
 ### Full container stack (optional)
 
@@ -100,6 +142,20 @@ on port 3000. Both `api` and `worker` mount the same named volume
 `UPLOAD_DIR=/app/.uploads`. The `api` and `worker` services are in the `app`
 Compose profile, so `bun run db:up` still starts only PostgreSQL and Redis for
 local development.
+
+## VM deployment
+
+For a single Linux VM deployment, use the exact setup, environment, migration,
+backup, update, and health commands in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+The guide assumes the API, worker, PostgreSQL, Redis, and named upload volume
+run on one VM; put a TLS-terminating reverse proxy on that VM in front of the
+loopback-bound API.
+
+After deployment, complete [docs/PRODUCTION_VERIFICATION.md](docs/PRODUCTION_VERIFICATION.md)
+against the actual public HTTPS environment. Production verification has not
+been claimed by this repository documentation. See
+[docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for operational and
+product boundaries.
 
 Verify the shared volume end to end against the running stack (or a local
 server + worker):
@@ -174,12 +230,17 @@ Normalisation rules:
 
 ## API overview
 
-All investigation endpoints are scoped to the anonymous workspace stored in the
-`trace_lens_workspace` HTTP-only cookie. Unknown visitors receive `404`; the
-workspace ID is never read from request bodies or query parameters.
+All investigation endpoints require a valid session and derive the personal
+workspace from the authenticated PostgreSQL user. Missing, invalid, or expired
+sessions receive `401`; foreign or unknown investigation IDs receive `404`.
+Workspace IDs are never accepted from request bodies or query parameters.
 
 | Method | Endpoint                              | Description                                             |
 | ------ | ------------------------------------- | ------------------------------------------------------- |
+| `POST` | `/api/auth/register`                  | Create an account and personal workspace                |
+| `POST` | `/api/auth/login`                     | Verify credentials and create a session                 |
+| `POST` | `/api/auth/logout`                    | Revoke the current session                              |
+| `GET`  | `/api/auth/me`                        | Return the current user or `401`                        |
 | `GET`  | `/api/investigations`                 | List the current workspace's investigations            |
 | `POST` | `/api/investigations`                 | Create an investigation (`{ "name": "..." }`, no job)  |
 | `GET`  | `/api/investigations/:id`             | Investigation details                                   |
@@ -192,14 +253,12 @@ workspace ID is never read from request bodies or query parameters.
 | `GET`  | `/api/investigations/:id/runs`        | Recent AI investigation runs for the investigation (`{ runs }`, newest first, latest 20 by default) |
 | `POST` | `/api/investigations/:id/runs`        | Ask an AI investigation question (`{ "question": "..." }`) and persist the validated run |
 
-Upload and AI run endpoints apply a lightweight fixed-window per-workspace rate
-limit backed by Redis (defaults: upload 10/min, AI runs 5/min; override with
-`RATE_LIMIT_*`). Exceeding the limit returns `429 RATE_LIMITED` with a
+Login/registration, upload, and AI run endpoints apply a lightweight fixed-window
+rate limit backed by Redis (defaults: login 10/15 min per normalized email hash,
+upload 10/min, AI runs 5/min; override with `RATE_LIMIT_*`). Exceeding the limit returns `429 RATE_LIMITED` with a
 `Retry-After` header and `{ error: { code, message, details: { retryAfterSeconds, limit } } }`.
-Redis errors or timeouts fail open and are logged rather than blocking requests.
-This is abuse throttling, not authentication: the anonymous workspace cookie is
-not a security boundary and deployments exposed to untrusted users need real
-authentication and network-level protections.
+Redis errors or timeouts fail closed with `503 RATE_LIMIT_UNAVAILABLE`. This is
+abuse throttling, not authentication.
 
 Uploads are streamed to temp storage under `UPLOAD_DIR` and enqueued on the
 `log-ingestion` BullMQ queue. Each upload is persisted as an upload generation,
@@ -306,8 +365,11 @@ surfaces, and hover/focus states all use the shared tokens.
 - `app/` – pages and route handlers
 - `components/` – client UI components
 - `db/` – Drizzle schema, connection, and data access
-- `lib/` – parser, deterministic analysis, log-event DTOs, evidence selection, AI prompt/validation/provider, storage, queue, ingestion/reconciliation, rate limiting, fingerprint backfill, validation, workspace
+- `lib/` – parser, deterministic analysis, log-event DTOs, evidence selection, AI prompt/validation/provider, storage, queue, ingestion/reconciliation, rate limiting, fingerprint backfill, validation, authentication
 - `worker/` – BullMQ worker process
 - `scripts/` – shared-volume verification and fingerprint backfill scripts
 - `tests/` – parser, upload, ingestion, cleanup, upload-generation, analysis, evidence, AI-validation/provider, rate-limit, route-handler integration, and workspace isolation tests
 - `Dockerfile`, `docker-compose.yml` – local infrastructure and optional full container stack with shared `uploads_data` volume
+- `docs/DEPLOYMENT.md` – single-VM Compose deployment, updates, and PostgreSQL backup/restore
+- `docs/PRODUCTION_VERIFICATION.md` – manual production release checklist
+- `docs/KNOWN_LIMITATIONS.md` – current product and deployment limitations

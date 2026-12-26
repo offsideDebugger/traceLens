@@ -83,6 +83,11 @@ export function InvestigationDetail({
         cache: "no-store",
       });
 
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
       if (response.status === 404) {
         setNotFound(true);
         setLoadError(null);
@@ -108,7 +113,7 @@ export function InvestigationDetail({
     } finally {
       setLoading(false);
     }
-  }, [investigationId]);
+  }, [investigationId, router]);
 
   function retryLoad() {
     setLoading(true);

@@ -4,39 +4,37 @@ import {
   handleRouteError,
   notFoundResponse,
   readJsonBody,
+  unauthenticatedResponse,
   zodErrorResponse,
 } from "@/lib/api";
+import { authenticateRequest, rejectCrossOriginRequest } from "@/lib/auth";
 import {
   runInvestigationForWorkspace,
   toInvestigationRunDto,
 } from "@/lib/investigation-ai";
-import {
-  checkRateLimit,
-  rateLimitExceededResponse,
-} from "@/lib/rate-limit";
-import {
-  createInvestigationRunSchema,
-  isUuid,
-} from "@/lib/validation";
-import { getCurrentWorkspaceId } from "@/lib/workspace";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { createInvestigationRunSchema, isUuid } from "@/lib/validation";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await authenticateRequest(request);
+    if (!auth) {
+      return unauthenticatedResponse();
+    }
+
     const { id } = await context.params;
 
     if (!isUuid(id)) {
       return notFoundResponse();
     }
 
-    const workspaceId = await getCurrentWorkspaceId();
-    if (!workspaceId) {
-      return notFoundResponse();
-    }
-
-    const runs = await listInvestigationRunsForWorkspace(workspaceId, id);
+    const runs = await listInvestigationRunsForWorkspace(
+      auth.workspaceId,
+      id
+    );
     if (!runs) {
       return notFoundResponse();
     }
@@ -52,14 +50,19 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const csrfResponse = rejectCrossOriginRequest(request);
+    if (csrfResponse) {
+      return csrfResponse;
+    }
+
+    const auth = await authenticateRequest(request);
+    if (!auth) {
+      return unauthenticatedResponse();
+    }
+
     const { id } = await context.params;
 
     if (!isUuid(id)) {
-      return notFoundResponse();
-    }
-
-    const workspaceId = await getCurrentWorkspaceId();
-    if (!workspaceId) {
       return notFoundResponse();
     }
 
@@ -73,13 +76,13 @@ export async function POST(
       return zodErrorResponse(parsed.error);
     }
 
-    const aiLimit = await checkRateLimit("ai_run", workspaceId);
+    const aiLimit = await checkRateLimit("ai_run", auth.workspaceId);
     if (!aiLimit.allowed) {
-      return rateLimitExceededResponse(aiLimit);
+      return rateLimitResponse(aiLimit);
     }
 
     const result = await runInvestigationForWorkspace({
-      workspaceId,
+      workspaceId: auth.workspaceId,
       investigationId: id,
       question: parsed.data.question,
     });

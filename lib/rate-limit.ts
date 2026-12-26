@@ -1,7 +1,7 @@
 import { Redis } from "ioredis";
 import { errorResponse } from "@/lib/api";
 
-export type RateLimitScope = "upload" | "ai_run";
+export type RateLimitScope = "login" | "upload" | "ai_run";
 
 export interface RateLimitPolicy {
   limit: number;
@@ -22,15 +22,17 @@ export interface RateLimitDecision {
   limit: number;
   remaining: number;
   retryAfterSeconds: number;
-  degraded: boolean;
+  storeUnavailable: boolean;
 }
 
 const DEFAULT_POLICIES: Record<RateLimitScope, RateLimitPolicy> = {
+  login: { limit: 10, windowMs: 15 * 60_000 },
   upload: { limit: 10, windowMs: 60_000 },
   ai_run: { limit: 5, windowMs: 60_000 },
 };
 
 const RATE_LIMIT_TIMEOUT_MS = 1000;
+const RATE_LIMIT_UNAVAILABLE_RETRY_SECONDS = 5;
 const RATE_LIMIT_KEY_PREFIX = "tracelens:ratelimit";
 
 const INCREMENT_SCRIPT = `
@@ -56,6 +58,16 @@ function parsePositiveIntEnv(name: string, fallback: number): number {
 
 export function getRateLimitPolicy(scope: RateLimitScope): RateLimitPolicy {
   const defaults = DEFAULT_POLICIES[scope];
+
+  if (scope === "login") {
+    return {
+      limit: parsePositiveIntEnv("RATE_LIMIT_LOGIN_MAX", defaults.limit),
+      windowMs: parsePositiveIntEnv(
+        "RATE_LIMIT_LOGIN_WINDOW_MS",
+        defaults.windowMs
+      ),
+    };
+  }
 
   if (scope === "upload") {
     return {
@@ -166,33 +178,37 @@ export interface CheckRateLimitOptions {
 }
 
 /**
- * Fixed-window per-workspace limiter. Redis failures or timeouts fail open
- * (allow the request) and are logged; the API stays usable when Redis is down
- * at the cost of temporary loss of throttling.
+ * Fixed-window limiter keyed by the given subject (workspace id for upload/AI
+ * runs, hashed login identifier for auth endpoints). Redis failures or
+ * timeouts fail closed: the caller receives a controlled 503 instead of
+ * bypassing throttling on sensitive or expensive endpoints.
  */
 export async function checkRateLimit(
   scope: RateLimitScope,
-  workspaceId: string,
+  subject: string,
   options: CheckRateLimitOptions = {}
 ): Promise<RateLimitDecision> {
   const policy = options.policy ?? getRateLimitPolicy(scope);
   const store = options.store ?? redisRateLimitStore;
-  const key = getRateLimitKey(scope, workspaceId);
+  const key = getRateLimitKey(scope, subject);
 
   let result: RateLimitStoreResult;
   try {
-    result = await withTimeout(store.increment(key, policy.windowMs), RATE_LIMIT_TIMEOUT_MS);
+    result = await withTimeout(
+      store.increment(key, policy.windowMs),
+      RATE_LIMIT_TIMEOUT_MS
+    );
   } catch (error) {
     console.error(
-      `[rate-limit] ${scope} limit check failed open for workspace ${workspaceId}:`,
+      `[rate-limit] ${scope} limit check failed closed for subject ${subject}:`,
       error instanceof Error ? error.message : error
     );
     return {
-      allowed: true,
+      allowed: false,
       limit: policy.limit,
-      remaining: policy.limit,
-      retryAfterSeconds: 0,
-      degraded: true,
+      remaining: 0,
+      retryAfterSeconds: RATE_LIMIT_UNAVAILABLE_RETRY_SECONDS,
+      storeUnavailable: true,
     };
   }
 
@@ -210,7 +226,7 @@ export async function checkRateLimit(
     retryAfterSeconds: allowed
       ? 0
       : Math.max(1, Math.ceil(ttlMs / 1000)),
-    degraded: false,
+    storeUnavailable: false,
   };
 }
 
@@ -226,4 +242,20 @@ export function rateLimitExceededResponse(decision: RateLimitDecision): Response
     },
     { "Retry-After": String(seconds) }
   );
+}
+
+export function rateLimitUnavailableResponse(): Response {
+  return errorResponse(
+    503,
+    "RATE_LIMIT_UNAVAILABLE",
+    "Rate limiting is temporarily unavailable. Please try again shortly.",
+    { retryAfterSeconds: RATE_LIMIT_UNAVAILABLE_RETRY_SECONDS },
+    { "Retry-After": String(RATE_LIMIT_UNAVAILABLE_RETRY_SECONDS) }
+  );
+}
+
+export function rateLimitResponse(decision: RateLimitDecision): Response {
+  return decision.storeUnavailable
+    ? rateLimitUnavailableResponse()
+    : rateLimitExceededResponse(decision);
 }

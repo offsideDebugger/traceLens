@@ -15,6 +15,7 @@
  *                                   # (useful for local API+worker runs)
  */
 import { existsSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -22,6 +23,9 @@ const APP_URL = (process.env.APP_URL ?? "http://localhost:3000").replace(
   /\/$/,
   ""
 );
+const APP_ORIGIN = new URL(APP_URL).origin;
+let verificationCookie: string | null = null;
+let verificationInvestigationId: string | null = null;
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -33,24 +37,32 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function ensureWorkspaceCookie(): Promise<string> {
-  const response = await fetch(`${APP_URL}/api/investigations`, {
-    cache: "no-store",
+async function registerVerificationAccount(): Promise<string> {
+  const response = await fetch(`${APP_URL}/api/auth/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: APP_ORIGIN,
+    },
+    body: JSON.stringify({
+      email: `shared-volume-${randomUUID()}@example.test`,
+      password: `verification-${randomUUID()}`,
+    }),
   });
-  assert(response.ok, `GET /api/investigations returned ${response.status}`);
+  assert(response.status === 201, `Account registration returned ${response.status}`);
 
   const setCookies =
     typeof response.headers.getSetCookie === "function"
       ? response.headers.getSetCookie()
       : [response.headers.get("set-cookie") ?? ""];
   const cookieHeader = setCookies.find((value) =>
-    value.includes("trace_lens_workspace=")
+    value.includes("tracelens_session=")
   );
-  assert(cookieHeader, "API did not set the workspace cookie");
+  assert(cookieHeader, "API did not set the session cookie");
 
-  const workspaceCookie = cookieHeader.split(";")[0]?.trim();
-  assert(workspaceCookie, "Could not parse the workspace cookie");
-  return workspaceCookie;
+  const sessionCookie = cookieHeader.split(";")[0]?.trim();
+  assert(sessionCookie, "Could not parse the session cookie");
+  return sessionCookie;
 }
 
 async function apiJson<T>(
@@ -64,6 +76,7 @@ async function apiJson<T>(
     headers: {
       ...(init.headers ?? {}),
       Cookie: cookie,
+      Origin: APP_ORIGIN,
     },
   });
   const body = (await response.json().catch(() => null)) as T;
@@ -115,7 +128,8 @@ function checkCleanedUp(storageKey: string): void {
 async function main(): Promise<void> {
   console.log(`[verify] Target API: ${APP_URL}`);
 
-  const cookie = await ensureWorkspaceCookie();
+  const cookie = await registerVerificationAccount();
+  verificationCookie = cookie;
 
   const created = await apiJson<{ id: string; name: string }>(
     cookie,
@@ -133,6 +147,7 @@ async function main(): Promise<void> {
     `POST /api/investigations returned ${created.status}`
   );
   const investigationId = created.body.id;
+  verificationInvestigationId = investigationId;
   console.log(`[verify] Created investigation ${investigationId}`);
 
   const marker = `verify-marker-${Date.now()}`;
@@ -172,7 +187,7 @@ async function main(): Promise<void> {
     `${APP_URL}/api/investigations/${investigationId}/upload`,
     {
       method: "POST",
-      headers: { Cookie: cookie },
+      headers: { Cookie: cookie, Origin: APP_ORIGIN },
       body: formData,
     }
   );
@@ -258,26 +273,48 @@ async function main(): Promise<void> {
     `${APP_URL}/api/investigations/${investigationId}`,
     {
       method: "DELETE",
-      headers: { Cookie: cookie },
+      headers: { Cookie: cookie, Origin: APP_ORIGIN },
     }
   );
   assert(
     deleted.status === 204,
     `DELETE investigation returned ${deleted.status}`
   );
+  verificationInvestigationId = null;
 
   // The worker removes the temp file after terminal persistence; allow a short
   // window for cleanup in case deletion raced with the worker teardown.
   await sleep(1000);
   checkCleanedUp(storageKey);
 
+  await fetch(`${APP_URL}/api/auth/logout`, {
+    method: "POST",
+    headers: { Cookie: cookie, Origin: APP_ORIGIN },
+  });
+  verificationCookie = null;
+
   console.log("[verify] Shared upload volume lifecycle verified successfully");
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   console.error(
     "[verify] FAILED:",
     error instanceof Error ? error.message : error
   );
+  if (verificationCookie && verificationInvestigationId) {
+    await fetch(
+      `${APP_URL}/api/investigations/${verificationInvestigationId}`,
+      {
+        method: "DELETE",
+        headers: { Cookie: verificationCookie, Origin: APP_ORIGIN },
+      }
+    ).catch(() => undefined);
+  }
+  if (verificationCookie) {
+    await fetch(`${APP_URL}/api/auth/logout`, {
+      method: "POST",
+      headers: { Cookie: verificationCookie, Origin: APP_ORIGIN },
+    }).catch(() => undefined);
+  }
   process.exitCode = 1;
 });

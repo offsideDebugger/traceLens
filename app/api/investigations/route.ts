@@ -5,17 +5,23 @@ import {
 import {
   handleRouteError,
   readJsonBody,
+  unauthenticatedResponse,
   zodErrorResponse,
 } from "@/lib/api";
+import { authenticateRequest, rejectCrossOriginRequest } from "@/lib/auth";
 import { toInvestigationDto } from "@/lib/investigation-dto";
 import { createInvestigationSchema } from "@/lib/validation";
-import { getOrCreateWorkspaceId } from "@/lib/workspace";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const workspaceId = await getOrCreateWorkspaceId();
-    const investigationViews =
-      await listInvestigationViewsForWorkspace(workspaceId);
+    const auth = await authenticateRequest(request);
+    if (!auth) {
+      return unauthenticatedResponse();
+    }
+
+    const investigationViews = await listInvestigationViewsForWorkspace(
+      auth.workspaceId
+    );
 
     return Response.json({
       investigations: investigationViews.map(toInvestigationDto),
@@ -27,6 +33,16 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const csrfResponse = rejectCrossOriginRequest(request);
+    if (csrfResponse) {
+      return csrfResponse;
+    }
+
+    const auth = await authenticateRequest(request);
+    if (!auth) {
+      return unauthenticatedResponse();
+    }
+
     const body = await readJsonBody(request);
     if (!body.ok) {
       return body.response;
@@ -37,9 +53,8 @@ export async function POST(request: Request) {
       return zodErrorResponse(parsed.error);
     }
 
-    const workspaceId = await getOrCreateWorkspaceId();
     const investigation = await createInvestigation(
-      workspaceId,
+      auth.workspaceId,
       parsed.data.name
     );
 

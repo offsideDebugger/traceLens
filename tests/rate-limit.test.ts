@@ -5,6 +5,7 @@ import {
   getRateLimitKey,
   getRateLimitPolicy,
   rateLimitExceededResponse,
+  rateLimitResponse,
   type RateLimitStore,
 } from "@/lib/rate-limit";
 
@@ -42,7 +43,7 @@ describe("workspace rate limiting", () => {
     });
     expect(first.allowed).toBe(true);
     expect(first.remaining).toBe(1);
-    expect(first.degraded).toBe(false);
+      expect(first.storeUnavailable).toBe(false);
 
     const second = await checkRateLimit("upload", "workspace-a", {
       policy,
@@ -79,7 +80,7 @@ describe("workspace rate limiting", () => {
     );
   });
 
-  test("fails open and marks the decision degraded when the store errors", async () => {
+  test("fails closed and returns a controlled 503 when the store errors", async () => {
     const failingStore: RateLimitStore = {
       async increment() {
         throw new Error("redis unavailable");
@@ -91,11 +92,16 @@ describe("workspace rate limiting", () => {
       store: failingStore,
     });
 
-    expect(decision.allowed).toBe(true);
-    expect(decision.degraded).toBe(true);
+    expect(decision.allowed).toBe(false);
+    expect(decision.storeUnavailable).toBe(true);
     expect(decision.limit).toBe(3);
-    expect(decision.remaining).toBe(3);
-    expect(decision.retryAfterSeconds).toBe(0);
+    expect(decision.remaining).toBe(0);
+    expect(decision.retryAfterSeconds).toBe(5);
+
+    const response = rateLimitResponse(decision);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("5");
+    expect((await response.json()).error.code).toBe("RATE_LIMIT_UNAVAILABLE");
   });
 
   test("builds a safe 429 response with Retry-After header and error JSON", async () => {
@@ -104,7 +110,7 @@ describe("workspace rate limiting", () => {
       limit: 5,
       remaining: 0,
       retryAfterSeconds: 45,
-      degraded: false,
+      storeUnavailable: false,
     });
 
     expect(response.status).toBe(429);

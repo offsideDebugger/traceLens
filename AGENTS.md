@@ -44,13 +44,14 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 ## Purpose and MVP scope
 
-TraceLens is a 7-day MVP for log ingestion and investigation. A visitor creates
-investigations inside an anonymous browser workspace, uploads JSONL/NDJSON log
+TraceLens is a 7-day MVP for log ingestion and investigation. A user registers
+or logs in to a personal workspace, uploads JSONL/NDJSON log
 files, and follows asynchronous parsing and ingestion through to completion.
 
 Current MVP scope:
 
-- Anonymous workspace isolation via an HTTP-only cookie.
+- Minimal email/password authentication with Argon2id and opaque server-side
+  sessions; one personal workspace per account.
 - Investigation CRUD (list, create, view, rename API, delete).
 - Streaming `.jsonl` / `.ndjson` upload to local temp storage with validation.
 - Durable upload generations: staging while processing, atomic promotion on
@@ -74,13 +75,13 @@ Current MVP scope:
 - Hardening and polish (Day 6): deletion-during-processing temp-file cleanup and
   orphan sweep, Docker Compose full stack with a shared `uploads_data` volume
   and verification script, log explorer server-side `sort`, rename UI, AI run
-  history (`GET /api/investigations/:id/runs`), Redis-backed per-workspace rate
-  limiting (fail-open, not auth), non-destructive legacy fingerprint backfill,
+  history (`GET /api/investigations/:id/runs`), Redis-backed rate limiting,
+  non-destructive legacy fingerprint backfill,
   consistent light/dark semantic theme with a System/Light/Dark toggle, and
   route-handler integration tests.
 
-Out of scope for the MVP (see "What NOT to introduce"): authentication, RBAC,
-microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
+Out of scope for the MVP (see "What NOT to introduce"): RBAC, teams, admin
+systems, microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
 
 ## Tech stack
 
@@ -97,8 +98,8 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
   dashboard; `app/investigations/[id]/page.tsx` renders
   `components/investigation-detail.tsx`.
 - `app/api/investigations/...` — JSON route handlers. All workspace-scoped
-  routes resolve the workspace from the `trace_lens_workspace` HTTP-only cookie;
-  workspace IDs are never read from request bodies or query params.
+  routes derive the workspace from a valid opaque session and database owner
+  relation; workspace IDs are never read from request bodies or query params.
 - `components/` — client UI (`investigation-detail.tsx`,
   `investigation-analysis.tsx`, `log-explorer.tsx`,
   `investigation-investigator.tsx`, `status-badge.tsx`,
@@ -112,7 +113,7 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
   `investigation-prompt.ts`, `investigation-response.ts`, `llm-client.ts`,
   `investigation-ai.ts`, `investigation-run-dto.ts`, `storage.ts`,
   `queue.ts`, `ingestion.ts`, `ingestion-reconcile.ts`, `rate-limit.ts`,
-  `fingerprint-backfill.ts`, `validation.ts`, `workspace.ts`,
+  `fingerprint-backfill.ts`, `validation.ts`, `auth.ts`,
   `investigation-dto.ts`, `api.ts`, `client-errors.ts`, `utils.ts`.
 - `worker/ingestion-worker.ts` — separate Bun process (`bun run worker`) that
   consumes the `log-ingestion` queue and runs periodic reconciliation.
@@ -196,9 +197,11 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
 - Preserve the existing two-process architecture (Next.js server + BullMQ
   worker) and existing dependencies unless a concrete technical reason requires
   a change.
-- Workspace isolation: only `GET /api/investigations` and `POST
-  /api/investigations` create/ensure the cookie workspace; detail/status/upload/
-  patch/delete use `getCurrentWorkspaceId()` and must not create a workspace.
+- Workspace isolation: every investigation route requires a valid unexpired
+  session and derives the owned workspace from that user; a workspace UUID
+  alone is never authorization. Account creation creates a personal workspace.
+  Preserve legacy ownerless workspaces without silently assigning or deleting
+  their data.
 - Never mutate an active upload's events while a replacement processes. Failed
   replacements must leave the active snapshot intact. Keep atomic promotion and
   partial unique indexes intact.
@@ -214,9 +217,10 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
   browser. `sort` is a closed enum (`newest`/`oldest`/`severity`) mapped in a DB
   switch — never interpolate raw query input into SQL. Unknown query params are
   rejected with `400 VALIDATION_ERROR`.
-- Rate limiting is Redis fixed-window per workspace for upload and AI runs only;
-  it fails open with a log when Redis errors and is not authentication. Do not
-  present the anonymous workspace cookie as a security boundary.
+- Rate limiting is Redis fixed-window for login/registration, upload, and AI
+  runs; it fails closed with `503 RATE_LIMIT_UNAVAILABLE` when Redis errors and
+  is not authentication. Production requires an HTTPS `APP_ORIGIN`; local
+  loopback HTTP is the only exception.
 - Theme: use semantic tokens from `app/globals.css` for surfaces, text,
   borders, controls, states, and charts; keep the no-flash inline script in
   `app/layout.tsx` and the `tracelens-theme` localStorage key in sync with
@@ -238,7 +242,7 @@ microservices, Kubernetes, OpenTelemetry, vector databases, multi-agent AI.
 - Do not introduce:
   - microservices or a service split beyond the existing worker process
   - Kubernetes or complex orchestration
-  - authentication systems, accounts, RBAC, or multi-tenant permission models
+  - RBAC, teams, admin systems, or multi-tenant permission models
   - OpenTelemetry or heavy observability stacks
   - vector databases or embeddings infrastructure
   - multi-agent AI frameworks or unnecessary abstractions

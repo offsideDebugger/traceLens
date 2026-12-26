@@ -7,31 +7,32 @@ import {
   handleRouteError,
   notFoundResponse,
   readJsonBody,
+  unauthenticatedResponse,
   zodErrorResponse,
 } from "@/lib/api";
+import { authenticateRequest, rejectCrossOriginRequest } from "@/lib/auth";
 import { toInvestigationDto } from "@/lib/investigation-dto";
 import { deleteUploadedFilesBestEffort } from "@/lib/storage";
 import { createInvestigationSchema, isUuid } from "@/lib/validation";
-import { getCurrentWorkspaceId } from "@/lib/workspace";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await authenticateRequest(request);
+    if (!auth) {
+      return unauthenticatedResponse();
+    }
+
     const { id } = await context.params;
 
     if (!isUuid(id)) {
       return notFoundResponse();
     }
 
-    const workspaceId = await getCurrentWorkspaceId();
-    if (!workspaceId) {
-      return notFoundResponse();
-    }
-
     const investigation = await getInvestigationViewForWorkspace(
-      workspaceId,
+      auth.workspaceId,
       id
     );
     if (!investigation) {
@@ -49,17 +50,23 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const csrfResponse = rejectCrossOriginRequest(request);
+    if (csrfResponse) {
+      return csrfResponse;
+    }
+
+    const auth = await authenticateRequest(request);
+    if (!auth) {
+      return unauthenticatedResponse();
+    }
+
     const { id } = await context.params;
 
     if (!isUuid(id)) {
       return notFoundResponse();
     }
 
-    const workspaceId = await getCurrentWorkspaceId();
-    if (!workspaceId) {
-      return notFoundResponse();
-    }
-
+    const workspaceId = auth.workspaceId;
     const body = await readJsonBody(request);
     if (!body.ok) {
       return body.response;
@@ -95,22 +102,30 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const csrfResponse = rejectCrossOriginRequest(request);
+    if (csrfResponse) {
+      return csrfResponse;
+    }
+
+    const auth = await authenticateRequest(request);
+    if (!auth) {
+      return unauthenticatedResponse();
+    }
+
     const { id } = await context.params;
 
     if (!isUuid(id)) {
       return notFoundResponse();
     }
 
-    const workspaceId = await getCurrentWorkspaceId();
-    if (!workspaceId) {
-      return notFoundResponse();
-    }
-
-    const result = await deleteInvestigationForWorkspace(workspaceId, id);
+    const result = await deleteInvestigationForWorkspace(
+      auth.workspaceId,
+      id
+    );
     if (!result.deleted) {
       return notFoundResponse();
     }

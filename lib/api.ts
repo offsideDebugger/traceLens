@@ -42,6 +42,12 @@ export function notFoundResponse(
   return errorResponse(404, "NOT_FOUND", message);
 }
 
+export function unauthenticatedResponse(
+  message = "Authentication required"
+): Response {
+  return errorResponse(401, "UNAUTHENTICATED", message);
+}
+
 export function handleRouteError(context: string, error: unknown): Response {
   // Internal details stay on the server; clients only receive a safe message.
   console.error(`[api] ${context} failed:`, error);

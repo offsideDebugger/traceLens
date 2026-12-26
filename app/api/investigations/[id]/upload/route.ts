@@ -11,13 +11,12 @@ import {
   errorResponse,
   handleRouteError,
   notFoundResponse,
+  unauthenticatedResponse,
 } from "@/lib/api";
+import { authenticateRequest, rejectCrossOriginRequest } from "@/lib/auth";
 import { toInvestigationDto } from "@/lib/investigation-dto";
 import { enqueueIngestionJob, getIngestionJobId } from "@/lib/queue";
-import {
-  checkRateLimit,
-  rateLimitExceededResponse,
-} from "@/lib/rate-limit";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import {
   deleteUploadedFile,
   storeUpload,
@@ -25,7 +24,6 @@ import {
   type StoredUpload,
 } from "@/lib/storage";
 import { isUuid } from "@/lib/validation";
-import { getCurrentWorkspaceId } from "@/lib/workspace";
 
 async function cleanupUpload(storageKey: string, context: string): Promise<void> {
   await deleteUploadedFile(storageKey).catch((error) => {
@@ -41,17 +39,23 @@ export async function POST(
   let claimed = false;
 
   try {
+    const csrfResponse = rejectCrossOriginRequest(request);
+    if (csrfResponse) {
+      return csrfResponse;
+    }
+
+    const auth = await authenticateRequest(request);
+    if (!auth) {
+      return unauthenticatedResponse();
+    }
+
     const { id } = await context.params;
 
     if (!isUuid(id)) {
       return notFoundResponse();
     }
 
-    const workspaceId = await getCurrentWorkspaceId();
-    if (!workspaceId) {
-      return notFoundResponse();
-    }
-
+    const workspaceId = auth.workspaceId;
     const existing = await getInvestigationForWorkspace(workspaceId, id);
     if (!existing) {
       return notFoundResponse();
@@ -59,7 +63,7 @@ export async function POST(
 
     const uploadLimit = await checkRateLimit("upload", workspaceId);
     if (!uploadLimit.allowed) {
-      return rateLimitExceededResponse(uploadLimit);
+      return rateLimitResponse(uploadLimit);
     }
 
     // Fast-path rejection; correctness comes from the atomic claim below.

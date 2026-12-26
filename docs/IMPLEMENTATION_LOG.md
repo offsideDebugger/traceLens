@@ -14,7 +14,7 @@ Concise, factual record of milestones, decisions, schema changes, and test runs.
 
 ## Architectural decisions
 
-- **Anonymous workspace isolation**: workspace id comes only from HTTP-only cookie `trace_lens_workspace`; list/create ensure the workspace, all other routes require an existing workspace and return `404` for mismatches. Never accept workspace id from body/query.
+- **Workspace isolation (superseded by M8)**: before final hardening, workspace IDs came from an HTTP-only anonymous cookie. Current routes require a valid server-side session and derive the owned workspace from the session user; never accept workspace IDs from body/query.
 - **Upload generations**: every upload is a durable `investigation_uploads` row; `log_events` reference `upload_id`. Staging events are isolated per upload; completion atomically promotes the new generation and deletes superseded/superseded rows; failure touches only the failed attempt, preserving the active snapshot.
 - **Database-enforced invariants**: partial unique index for one non-terminal upload per investigation, partial unique index for one active upload, check constraint that active implies completed. Claim/completion/failure use transactions with row locks on the investigation.
 - **Idempotent ingestion**: deterministic BullMQ job id `ingest-${uploadId}`, retries clear and re-insert only that upload's events, status transitions are conditional on upload still being non-terminal, stale/terminal jobs are no-ops.
@@ -136,3 +136,17 @@ No schema changes in M4 (Day 3) — the existing `log_events.fingerprint` column
   - Route-handler integration tests: `tests/routes.integration.test.ts` (8, includes mocked AI; no paid calls).
   - Actual checks: `bun test` -> **119 pass, 0 fail** (683 expect calls, 18 files; workers stopped); `bun run typecheck` pass; `bun run lint` pass; `bun run build` pass; `docker compose --profile app build/up` pass; `VERIFY_COMPOSE_SERVICE=worker bun run verify:shared-volume` pass.
   - No schema or migration changes. Handoff: `docs/DAY_6_HANDOFF.md`.
+
+- **M8 — Final hardening and local gate (2026-12-26)**:
+  - Added PostgreSQL users/sessions and nullable unique `workspaces.owner_user_id` in migration `20261226112029_pink_bromley`; legacy ownerless rows were preserved. Added Argon2id password hashing, opaque hashed session tokens with 7-day expiry/revocation, auth routes/UI, same-origin checks, production environment validation, and authenticated ownership on every investigation API. Added `@node-rs/argon2` for native Argon2id support in Bun/Next runtime.
+  - Changed Redis limits to fail closed (`503 RATE_LIMIT_UNAVAILABLE`) for login/registration, upload, and AI; added login policy and tests.
+  - Updated Compose startup/health dependencies and loopback port bindings; API and worker share the same named upload volume and absolute `UPLOAD_DIR`. Updated the shared-volume script for session authentication and Origin headers.
+  - Added auth/session/ownership/CSRF/config/rate-limit route tests and events filter/pagination route coverage. Updated README, AGENTS, project state, and created `docs/FINAL_LOCAL_VERIFICATION.md`.
+  - Actual checks: `bun test` → **130 pass, 0 fail** (736 assertions, 21 files; worker stopped); `bun run typecheck`, `bun run lint`, `bun run build` → pass. Clean and existing DB migrations pass. Docker Compose build/up, API health, shared-volume E2E, worker processing, file cleanup, and persistence across API/worker restart → pass.
+  - New login-page-specific screenshot pass was not performed. No VM/TLS/production verification was performed. Phase 3 remains gated on user review.
+
+- **M9 — Single-VM deployment documentation and audit (2026-12-26)**:
+  - Audited the current `docker-compose.yml`, `Dockerfile`, `.env.example`, README, and project/verification docs. API and worker use the same `uploads_data` named volume at `/app/.uploads`; PostgreSQL uses `postgres_data` at `/var/lib/postgresql`; Redis uses `redis_data` at `/data`. Published API/PostgreSQL/Redis ports bind to `127.0.0.1`.
+  - API, PostgreSQL, and Redis have health checks and `unless-stopped` restart policies. Worker has `unless-stopped` but no health check. Compose applies migrations before API start; production environment validation is in the Next.js `instrumentation.ts` startup hook. Compose fallback credentials/origin are local defaults and must be overridden for deployment.
+  - Added `docs/DEPLOYMENT.md` (single-VM prerequisites, clone/configure/build/start/migrate/health/log/update/backup/restore commands), `docs/PRODUCTION_VERIFICATION.md`, and `docs/KNOWN_LIMITATIONS.md`. Updated README, project state, and this log.
+  - No application code or Compose configuration changed. No live deployment or production verification was attempted; release checklist items remain manual.

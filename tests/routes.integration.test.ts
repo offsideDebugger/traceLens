@@ -17,17 +17,18 @@ import { eq, inArray, sql } from "drizzle-orm";
 
 let activeWorkspaceId: string | null = null;
 
-mock.module("@/lib/workspace", () => ({
-  WORKSPACE_COOKIE_NAME: "trace_lens_workspace",
-  WORKSPACE_COOKIE_MAX_AGE: 60 * 60 * 24 * 365,
-  getWorkspaceCookieOptions: () => ({}),
-  getCurrentWorkspaceId: async () => activeWorkspaceId,
-  getOrCreateWorkspaceId: async () => {
-    if (!activeWorkspaceId) {
-      throw new Error("Test workspace was not configured");
-    }
-    return activeWorkspaceId;
-  },
+mock.module("@/lib/auth", () => ({
+  authenticateRequest: async () =>
+    activeWorkspaceId
+      ? {
+          userId: "route-test-user",
+          email: "routes@example.test",
+          workspaceId: activeWorkspaceId,
+          sessionId: "route-test-session",
+          expiresAt: new Date(Date.now() + 60_000),
+        }
+      : null,
+  rejectCrossOriginRequest: () => null,
 }));
 
 let dbAvailable = false;
@@ -188,11 +189,11 @@ describe.skipIf(!dbAvailable)("route handler behavior", () => {
 
     activeWorkspaceId = null;
     expect((await detailRoute.GET(new Request(url()), context)).status).toBe(
-      404
+      401
     );
     expect(
       (await eventsRoute.GET(new Request(url("/events")), context)).status
-    ).toBe(404);
+    ).toBe(401);
   });
 
   test("rename validates input and updates the investigation name", async () => {
@@ -289,6 +290,71 @@ describe.skipIf(!dbAvailable)("route handler behavior", () => {
     expect(payload.total).toBe(0);
     expect(payload.sort).toBe("oldest");
     expect(payload.activeUploadId).toBeNull();
+  });
+
+  test("events route applies validated filters and paginates the active upload", async () => {
+    const workspaceId = await createWorkspace();
+    activeWorkspaceId = workspaceId;
+    const investigationId = await createInvestigationViaRoute("Filtered events");
+    const eventsRoute = await import(
+      "@/app/api/investigations/[id]/events/route"
+    );
+    const { uploadId } = await createCompletedUpload(
+      workspaceId,
+      investigationId,
+      [
+        {
+          timestamp: new Date("2024-01-15T10:00:00.000Z"),
+          level: "ERROR",
+          service: "checkout",
+          message: "Payment timeout",
+          metadata: {},
+        },
+        {
+          timestamp: new Date("2024-01-15T10:00:01.000Z"),
+          level: "INFO",
+          service: "api",
+          message: "Health check",
+          metadata: {},
+        },
+        {
+          timestamp: new Date("2024-01-15T10:00:02.000Z"),
+          level: "ERROR",
+          service: "checkout",
+          message: "Payment gateway retry",
+          metadata: {},
+        },
+      ]
+    );
+    const response = await eventsRoute.GET(
+      new Request(
+        `http://localhost/api/investigations/${investigationId}/events?level=ERROR&search=Payment&page=1&pageSize=1&sort=oldest`
+      ),
+      routeContext(investigationId)
+    );
+    expect(response.status).toBe(200);
+    const payload = (await response.json()) as {
+      activeUploadId: string;
+      items: Array<{ message: string }>;
+      page: number;
+      pageSize: number;
+      total: number;
+      totalPages: number;
+      hasNextPage: boolean;
+      hasPreviousPage: boolean;
+      sort: string;
+    };
+    expect(payload.activeUploadId).toBe(uploadId);
+    expect(payload.items.map((item) => item.message)).toEqual([
+      "Payment timeout",
+    ]);
+    expect(payload.page).toBe(1);
+    expect(payload.pageSize).toBe(1);
+    expect(payload.total).toBe(2);
+    expect(payload.totalPages).toBe(2);
+    expect(payload.hasNextPage).toBe(true);
+    expect(payload.hasPreviousPage).toBe(false);
+    expect(payload.sort).toBe("oldest");
   });
 
   test("upload route accepts a JSONL file, worker processing completes it, and status/analysis/events reflect the result", async () => {

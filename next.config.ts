@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
     "bullmq",
     "ioredis",
     "busboy",
+    "@node-rs/argon2",
   ],
   cacheComponents: true,
   partialPrefetching: true,

@@ -25,6 +25,10 @@ export default function HomePage() {
       const payload = await response.json().catch(() => null);
 
       if (!response.ok) {
+        if (response.status === 401) {
+          router.replace("/login");
+          return;
+        }
         if (silent) {
           return;
         }
@@ -45,7 +49,7 @@ export default function HomePage() {
       setLoadError("Could not load investigations. Check your connection.");
       setInvestigations([]);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     void Promise.resolve().then(() => loadInvestigations());

@@ -38,15 +38,77 @@ export const runStatusEnum = pgEnum(
   ["PENDING", "PROCESSING", "COMPLETED", "FAILED"]
 );
 
+// ─── Accounts and sessions ──────────────────────
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+
+    email: varchar("email", { length: 320 }).notNull(),
+
+    passwordHash: text("password_hash").notNull(),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [uniqueIndex("users_email_uidx").on(table.email)]
+);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+
+    // SHA-256 hash of the random session token; the raw token only ever
+    // exists in the client's HttpOnly cookie.
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+
+    expiresAt: timestamp("expires_at", {
+      withTimezone: true,
+    }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("sessions_token_hash_uidx").on(table.tokenHash),
+    index("sessions_user_id_idx").on(table.userId),
+    index("sessions_expires_at_idx").on(table.expiresAt),
+  ]
+);
+
 // ─── Investigation ─────────────────────────────
 
-export const workspaces = pgTable("workspaces", {
-  id: uuid("id").defaultRandom().primaryKey(),
+export const workspaces = pgTable(
+  "workspaces",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
 
-  createdAt: timestamp("created_at", {
-    withTimezone: true,
-  }).defaultNow().notNull(),
-});
+    // Nullable to preserve pre-authentication anonymous workspaces in place.
+    // Ownerless workspaces are never reachable through authenticated APIs.
+    ownerUserId: uuid("owner_user_id").references(() => users.id),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("workspaces_owner_user_id_uidx").on(table.ownerUserId),
+  ]
+);
 
 export const investigations = pgTable(
   "investigations",

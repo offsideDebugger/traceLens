@@ -2,27 +2,29 @@ import { getInvestigationLogEventsForWorkspace } from "@/db/log-events";
 import {
   handleRouteError,
   notFoundResponse,
+  unauthenticatedResponse,
   zodErrorResponse,
 } from "@/lib/api";
+import { authenticateRequest } from "@/lib/auth";
 import { listLogEventsQuerySchema, isUuid } from "@/lib/validation";
-import { getCurrentWorkspaceId } from "@/lib/workspace";
 
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await authenticateRequest(request);
+    if (!auth) {
+      return unauthenticatedResponse();
+    }
+
     const { id } = await context.params;
 
     if (!isUuid(id)) {
       return notFoundResponse();
     }
 
-    const workspaceId = await getCurrentWorkspaceId();
-    if (!workspaceId) {
-      return notFoundResponse();
-    }
-
+    const workspaceId = auth.workspaceId;
     const url = new URL(request.url);
     const rawQuery: Record<string, string> = {};
     // Pass every provided parameter to the strict schema so unknown query

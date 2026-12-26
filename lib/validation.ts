@@ -15,6 +15,37 @@ export function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID_PATTERN.test(value);
 }
 
+const authEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(320, "Email must be at most 320 characters")
+  .email("Enter a valid email address");
+
+export const registerSchema = z
+  .object({
+    email: authEmailSchema,
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters")
+      .max(128, "Password must be at most 128 characters"),
+  })
+  .strict();
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+export const loginSchema = z
+  .object({
+    email: authEmailSchema,
+    password: z
+      .string()
+      .min(1, "Password is required")
+      .max(128, "Password must be at most 128 characters"),
+  })
+  .strict();
+
+export type LoginInput = z.infer<typeof loginSchema>;
+
 export const createInvestigationSchema = z
   .object({
     name: z

@@ -1,25 +1,32 @@
 import { getInvestigationAnalysisForWorkspace } from "@/db/analysis";
-import { handleRouteError, notFoundResponse } from "@/lib/api";
+import {
+  handleRouteError,
+  notFoundResponse,
+  unauthenticatedResponse,
+} from "@/lib/api";
+import { authenticateRequest } from "@/lib/auth";
 import { isUuid } from "@/lib/validation";
-import { getCurrentWorkspaceId } from "@/lib/workspace";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await authenticateRequest(request);
+    if (!auth) {
+      return unauthenticatedResponse();
+    }
+
     const { id } = await context.params;
 
     if (!isUuid(id)) {
       return notFoundResponse();
     }
 
-    const workspaceId = await getCurrentWorkspaceId();
-    if (!workspaceId) {
-      return notFoundResponse();
-    }
-
-    const analysis = await getInvestigationAnalysisForWorkspace(workspaceId, id);
+    const analysis = await getInvestigationAnalysisForWorkspace(
+      auth.workspaceId,
+      id
+    );
     if (!analysis) {
       return notFoundResponse();
     }
