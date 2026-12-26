@@ -10,7 +10,7 @@ import {
   test,
 } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { eq, inArray, sql } from "drizzle-orm";
@@ -413,6 +413,7 @@ describe.skipIf(!dbAvailable)("route handler behavior", () => {
     expect(uploadPayload.investigation.status).toBe("PROCESSING");
     expect(uploadPayload.jobId).toMatch(/^ingest-/);
     const uploadId = uploadPayload.jobId.slice("ingest-".length);
+    const storageKey = `${investigationId}-${uploadId}.jsonl`;
 
     // Remove the queued job so this test performs the worker step in-process.
     const { getIngestionQueue } = await import("@/lib/queue");
@@ -421,22 +422,28 @@ describe.skipIf(!dbAvailable)("route handler behavior", () => {
 
     const uploads = await import("@/db/uploads");
     const row = await uploads.getUploadById(uploadId);
-    expect(row?.storageKey).toBe(`${investigationId}-${uploadId}.jsonl`);
+    expect(row?.storageKey).toBe(storageKey);
 
     const { processIngestionJob } = await import("@/lib/ingestion");
     const { resolveUploadPath, deleteUploadedFile } = await import(
       "@/lib/storage"
     );
+    const filePath = resolveUploadPath(storageKey);
+    // A successful API response leaves ownership of the file with this
+    // pending generation; it must remain available for the worker to read.
+    await access(filePath);
 
     const latestRow = await uploads.getUploadById(uploadId);
     if (latestRow?.status === "PENDING") {
       // No worker touched the job: perform the worker step in-process.
-      const filePath = resolveUploadPath(latestRow.storageKey!);
       await processIngestionJob(
-        { uploadId, storageKey: latestRow.storageKey! },
+        { uploadId, storageKey },
         undefined,
         { filePath }
       );
+      // The worker removes the file only after terminal state is persisted.
+      // Processing itself must be able to consume the accepted upload.
+      await access(filePath);
       await deleteUploadedFile(latestRow.storageKey!);
     } else {
       // A developer's background worker picked up the job; wait for it.
